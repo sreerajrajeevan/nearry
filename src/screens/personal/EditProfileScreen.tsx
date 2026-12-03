@@ -34,9 +34,10 @@ const INTERESTS = [
   "Nightlife",
 ];
 
+// Same words and order as sign-up.
 const GENDERS = [
-  { value: "male", label: "Male" },
-  { value: "female", label: "Female" },
+  { value: "female", label: "Woman" },
+  { value: "male", label: "Man" },
   { value: "other", label: "Other" },
 ] as const;
 
@@ -261,7 +262,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     marginTop: spacing.lg,
   },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  chips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
   chip: {
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,

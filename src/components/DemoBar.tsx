@@ -52,7 +52,7 @@ export function DemoFrame({ children }: { children: React.ReactNode }) {
             Demo
           </Text>
           <Text style={styles.sub} numberOfLines={1}>
-            Sample data, nothing is saved
+            Nothing is saved
           </Text>
         </View>
         <MotionPressable

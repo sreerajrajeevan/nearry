@@ -1,5 +1,11 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ScrollView,
+} from "react-native";
 import { colors, typography, spacing, weight } from "../theme";
 import { Icon, IconName } from "./Icon";
 
@@ -9,6 +15,8 @@ type Props<T extends string> = {
   selected: T | null;
   onSelect: (key: T) => void;
   label: string;
+  /** One row that scrolls sideways instead of wrapping (for many tabs). */
+  scroll?: boolean;
 };
 
 export function FilterTabs<T extends string>({
@@ -16,10 +24,11 @@ export function FilterTabs<T extends string>({
   selected,
   onSelect,
   label,
+  scroll,
 }: Props<T>) {
-  return (
+  const tabs = (
     <View
-      style={styles.tabs}
+      style={[styles.tabs, scroll && styles.row]}
       accessibilityRole="tablist"
       accessibilityLabel={label}
     >
@@ -50,6 +59,16 @@ export function FilterTabs<T extends string>({
       })}
     </View>
   );
+  if (!scroll) return tabs;
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.scroller}
+    >
+      {tabs}
+    </ScrollView>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -58,6 +77,12 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.sm,
     marginBottom: spacing.lg,
+  },
+  row: { flexWrap: "nowrap", paddingRight: spacing.lg },
+  scroller: {
+    flexGrow: 0,
+    marginHorizontal: -spacing.lg,
+    paddingLeft: spacing.lg,
   },
   tab: {
     flexDirection: "row",

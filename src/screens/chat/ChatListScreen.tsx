@@ -277,13 +277,16 @@ export function ChatListScreen({ navigation }: Props) {
                 <Text style={styles.name} numberOfLines={1}>
                   {who.title}
                 </Text>
-                <ChatTag kind={who.kind} label={who.tag} />
               </View>
               <Text style={styles.time}>{chatTime(c.lastAt, now)}</Text>
             </View>
-            <Text style={styles.meta} numberOfLines={2}>
-              {about}
-            </Text>
+            {/* The tag sits under the name so long names aren't cut short. */}
+            <View style={styles.metaRow}>
+              <ChatTag kind={who.kind} label={who.tag} />
+              <Text style={[styles.meta, styles.metaText]} numberOfLines={2}>
+                {about}
+              </Text>
+            </View>
             <View style={styles.topRow}>
               <Text style={styles.preview} numberOfLines={1}>
                 {c.lastBody ?? "Say hello…"}
@@ -841,6 +844,12 @@ const styles = StyleSheet.create({
   },
   copy: { flex: 1, minWidth: 0 },
   name: { ...typography.heading, color: colors.text, flexShrink: 1 },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  metaText: { flex: 1, minWidth: 0 },
   nameRow: {
     flexDirection: "row",
     alignItems: "center",

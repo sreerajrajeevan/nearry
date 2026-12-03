@@ -18,6 +18,7 @@ import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
 import { Avatar } from "../../components/Avatar";
+import { FilterTabs } from "../../components/FilterTabs";
 import { EmptyState } from "../../components/EmptyState";
 import { colors, typography, spacing, surfaces, weight } from "../../theme";
 import { useAuth } from "../../store/AuthContext";
@@ -136,30 +137,16 @@ export function BookingsScreen({ navigation }: Props) {
               subtitle="Manage incoming requests"
             />
 
-            <View style={styles.filterRow}>
-              {FILTERS.map((f) => {
-                const active = f === filter;
-                return (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    key={f}
-                    onPress={() => setFilter(f)}
-                    activeOpacity={0.8}
-                    style={[styles.chip, active && styles.chipSelected]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        active && styles.chipTextSelected,
-                      ]}
-                    >
-                      {f.charAt(0) + f.slice(1).toLowerCase()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <FilterTabs
+              scroll
+              label="Filter bookings"
+              options={FILTERS.map((f) => ({
+                key: f,
+                label: f.charAt(0) + f.slice(1).toLowerCase(),
+              }))}
+              selected={filter}
+              onSelect={setFilter}
+            />
           </>
         }
         ListEmptyComponent={
@@ -312,26 +299,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   status: { ...typography.label, color: colors.textDim, marginTop: spacing.xl },
-  filterRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-    flexWrap: "wrap",
-  },
-  chip: {
-    borderBottomWidth: 2,
-    borderBottomColor: "transparent",
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  chipSelected: {
-    borderBottomColor: colors.goldDeep,
-    backgroundColor: colors.goldSoft,
-    borderRadius: 10,
-  },
-  chipText: { ...typography.caption, color: colors.textDim },
-  chipTextSelected: { color: colors.accent },
   row: {
     ...surfaces.card,
     paddingVertical: spacing.lg,
