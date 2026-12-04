@@ -1,0 +1,148 @@
+name: Play release (signed AAB)
+
+# Builds the Google Play app bundle on GitHub instead of EAS, signed with your
+# Play upload key from repository secrets, the same way the Theyyam Calendar
+# app is built. Run it from Actions → "Play release (signed AAB)" → Run workflow.
+# Setup and the secrets it needs: docs/play-release-github.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Version code (higher than the last one uploaded to Play)"
+        required: true
+        type: string
+      track:
+        description: "Play track to upload to as a draft (none = only build the AAB)"
+        required: true
+        type: choice
+        default: none
+        options: [none, internal, alpha, production]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+      # Same sign-in settings as the EAS production profile in eas.json.
+      EXPO_PUBLIC_EMAIL_OTP_ENABLED: "false"
+      EXPO_PUBLIC_REVIEWER_LOGIN_ENABLED: "true"
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID || secrets.EXPO_PUBLIC_EAS_PROJECT_ID }}
+      EXPO_PUBLIC_LEGAL_OWNER: ${{ vars.EXPO_PUBLIC_LEGAL_OWNER || secrets.EXPO_PUBLIC_LEGAL_OWNER }}
+      EXPO_PUBLIC_SUPPORT_EMAIL: ${{ vars.EXPO_PUBLIC_SUPPORT_EMAIL || secrets.EXPO_PUBLIC_SUPPORT_EMAIL }}
+      EXPO_PUBLIC_SHARE_URL: ${{ vars.EXPO_PUBLIC_SHARE_URL || 'https://sreerajrajeevan.github.io/nearry/open.html' }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SENTRY_ENVIRONMENT: production
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      # Production uploads must pass the stricter public-release checks.
+      NEARRY_PUBLIC_RELEASE: ${{ inputs.track == 'production' && 'true' || 'false' }}
+    steps:
+      - name: Check inputs and signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.NEARRY_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.NEARRY_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEARRY_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NEARRY_UPLOAD_KEY_PASSWORD }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          TRACK: ${{ inputs.track }}
+        run: |
+          [[ "$ANDROID_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "::error::version_code must be a whole number, e.g. 12."; exit 1; }
+          missing=()
+          [ -n "$KEYSTORE_B64" ] || missing+=(NEARRY_UPLOAD_KEYSTORE_BASE64)
+          [ -n "$KEYSTORE_PASSWORD" ] || missing+=(NEARRY_UPLOAD_KEYSTORE_PASSWORD)
+          [ -n "$KEY_ALIAS" ] || missing+=(NEARRY_UPLOAD_KEY_ALIAS)
+          [ -n "$KEY_PASSWORD" ] || missing+=(NEARRY_UPLOAD_KEY_PASSWORD)
+          if [ "$TRACK" != none ] && [ -z "$PLAY_JSON" ]; then missing+=(PLAY_SERVICE_ACCOUNT_JSON); fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing repository secrets: ${missing[*]}. See docs/play-release-github.md."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Generate app icons
+        run: python3 -m pip install pillow && npm run assets
+
+      - name: Add Firebase config (push notifications)
+        env:
+          GOOGLE_SERVICES_JSON_CONTENT: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          [ -n "$GOOGLE_SERVICES_JSON_CONTENT" ] || { echo "::error::GOOGLE_SERVICES_JSON secret is required for a store build (push notifications)."; exit 1; }
+          printf '%s' "$GOOGLE_SERVICES_JSON_CONTENT" > "$RUNNER_TEMP/google-services.json"
+          echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+
+      - name: Check release configuration
+        run: npm run release:check
+
+      - name: Tests
+        run: npm run typecheck && npm test
+
+      - name: Install Android 36 tools
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      - name: Prebuild Android project
+        run: CI=1 npx expo prebuild --platform android --no-install
+
+      - name: Build release AAB (unsigned)
+        working-directory: android
+        run: ./gradlew :app:bundleRelease --no-daemon --max-workers=2
+
+      - name: Sign with the Play upload key
+        env:
+          KEYSTORE_B64: ${{ secrets.NEARRY_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.NEARRY_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEARRY_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NEARRY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          ks="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          src=android/app/build/outputs/bundle/release/app-release.aab
+          out="$RUNNER_TEMP/nearry-${ANDROID_VERSION_CODE}.aab"
+          cp "$src" "$out"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD \
+            "$out" "$KEY_ALIAS" > /dev/null
+          jarsigner -verify "$out" > /dev/null
+          echo "Upload key fingerprints (must match Play Console → App integrity → Upload key certificate):"
+          keytool -list -v -keystore "$ks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | grep -E 'SHA1:|SHA256:'
+          rm -f "$ks"
+          echo "AAB=$out" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nearry-aab-${{ inputs.version_code }}
+          path: ${{ env.AAB }}
+          retention-days: 30
+
+      - name: Upload to Google Play as a draft
+        if: inputs.track != 'none'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.nearry.app
+          releaseFiles: ${{ env.AAB }}
+          track: ${{ inputs.track }}
+          # Draft: nothing reaches testers or users until you review and roll
+          # out the release in Play Console.
+          status: draft
