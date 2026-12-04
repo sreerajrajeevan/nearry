@@ -1,6 +1,6 @@
 # Play test release — 16 November 2026
 
-The `play-test` EAS profile builds a store-distribution AAB using the existing private upload key via ignored local credentials. It explicitly disables general email OTP and enables password sign-in for the two provisioned review accounts. Regular testers use Google. The normal production profile keeps its existing authentication settings; a verified sender domain is still required before enabling general email codes for the public release.
+The `play-test` EAS profile builds a store-distribution AAB using the existing private upload key via ignored local credentials. It explicitly disables general email OTP and enables password sign-in for the two provisioned review accounts. Regular testers use Google. The `production` profile now uses the same sign-in: Google for everyone, plus **App review access** for the two review accounts, with general email codes off. Turn email codes on (`EXPO_PUBLIC_EMAIL_OTP_ENABLED` removed or `"true"`) only after a custom email sender with a verified domain is set up in Supabase Auth; the built-in sender is limited to a few emails per hour.
 
 ## Hosted pages
 
