@@ -1,7 +1,7 @@
 import { useOnboardingDraft } from "../../hooks/useOnboardingDraft";
 import { keepOnboardingPhoto } from "../../services/localOnboardingDrafts";
 import { LoadingState } from "../../components/LoadingState";
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   Image,
@@ -42,6 +42,11 @@ import {
   ONBOARDING_TIMES,
 } from "../../utils/onboarding";
 import { validatePersonalDetails } from "../../utils/profileReadiness";
+import {
+  firstIncompleteStep,
+  onboardingStepHint,
+  onboardingSteps,
+} from "../../utils/onboardingSteps";
 import { isValidBusinessName } from "../../utils/validation";
 import { POLICY_VERSION } from "../../utils/legal";
 import { weight } from "../../theme";
@@ -133,8 +138,12 @@ export function OnboardingFlow({
   const busy =
     saving || loading || picking || locationBusy || leaving || !draft.ready;
   const agreementNeeded = profile?.termsVersion !== POLICY_VERSION;
-  const review = business ? 2 : 4,
-    total = business ? 3 : 5;
+  const role = business ? "business" : "personal";
+  const steps = onboardingSteps(role);
+  const total = steps.length,
+    last = total - 1;
+  const current = Math.min(Math.max(step, 0), last);
+  const id = steps[current];
   const age = dob ? ageFromBirthday(dob) : (profile?.age ?? null);
   const invalidProfile = business
     ? !isValidBusinessName(businessName) ||
@@ -142,9 +151,24 @@ export function OnboardingFlow({
       name.trim().length > 40 ||
       !category
     : !!validatePersonalDetails(name, gender, age?.toString() ?? "");
+  const hint = onboardingStepHint(id, draft.value, role, profile?.age);
   const advance = (next: number) => {
     setError("");
-    setStep(next);
+    setStep(Math.min(next, last));
+  };
+  // Single-choice screens move on by themselves after a short beat.
+  const autoNext = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (autoNext.current) clearTimeout(autoNext.current);
+    },
+    [],
+  );
+  const chooseAndContinue = (apply: () => void) => {
+    apply();
+    if (autoNext.current) clearTimeout(autoNext.current);
+    const from = current;
+    autoNext.current = setTimeout(() => advance(from + 1), 280);
   };
   const explore = async () => {
     if (busy || leaveLock.current) return;
@@ -168,9 +192,10 @@ export function OnboardingFlow({
   };
   const back = useCallback(() => {
     if (busy || done) return true;
-    if (step > 0) {
+    if (autoNext.current) clearTimeout(autoNext.current);
+    if (current > 0) {
       setError("");
-      setStep(step - 1);
+      setStep(current - 1);
     } else if (!business) void explore();
     else if (onFinished) onFinished();
     else if (Platform.OS === "android") {
@@ -181,7 +206,7 @@ export function OnboardingFlow({
         .catch((e) => setError(e.message));
     }
     return true;
-  }, [busy, done, step, onFinished, business, explore, signOut]);
+  }, [busy, done, current, onFinished, business, explore, signOut]);
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS === "web") return;
@@ -221,12 +246,12 @@ export function OnboardingFlow({
           ? "Enter your name, business name and category."
           : "Add your name, birthday and gender before continuing.",
       );
-      setStep(0);
+      setStep(firstIncompleteStep(role, draft.value, profile?.age));
       return;
     }
     if (business && !area.trim()) {
       setError("Choose your business area.");
-      setStep(1);
+      setStep(steps.indexOf("area"));
       return;
     }
     if (agreementNeeded && !agreed) {
@@ -302,7 +327,6 @@ export function OnboardingFlow({
         ? current[key].filter((x) => x !== item)
         : [...current[key], item],
     }));
-  const needsArea = business && step === 1 && !area.trim();
   if (!draft.ready)
     return (
       <OnboardingLayout
@@ -338,6 +362,13 @@ export function OnboardingFlow({
         )}
       </OnboardingLayout>
     );
+  const skippable =
+    (id === "photo" && !photo && !profile?.avatarUrl) ||
+    (id === "interests" && !interests.length) ||
+    (id === "free" && !preferences.days.length && !preferences.times.length);
+  const genderLabel =
+    gender === "female" ? "Woman" : gender === "male" ? "Man" : "Other";
+  const firstName = name.trim().split(" ")[0];
   const footer = done ? (
     <OnboardingButton
       title={business ? "Open dashboard" : "Find my next plan"}
@@ -346,45 +377,67 @@ export function OnboardingFlow({
   ) : (
     <>
       <OnboardingButton
-        title={step === review ? "Finish setup" : "Continue"}
-        onPress={() => (step === review ? void save() : advance(step + 1))}
+        title={
+          current === last
+            ? "Finish setup"
+            : skippable
+              ? "Skip for now"
+              : "Continue"
+        }
+        secondary={skippable}
+        onPress={() => (current === last ? void save() : advance(current + 1))}
         disabled={
-          busy ||
-          (step === 0 && invalidProfile) ||
-          needsArea ||
-          (step === review && agreementNeeded && !agreed)
+          busy || !!hint || (current === last && agreementNeeded && !agreed)
         }
         loading={saving}
       />
-      {!business && (
+      {!!hint && !busy && (
+        <Text accessibilityLiveRegion="polite" style={styles.hint}>
+          {hint}
+        </Text>
+      )}
+      {!business && id === "area" && (
         <OnboardingLink
-          title="Explore first, finish my profile later"
-          onPress={() => void explore()}
-          disabled={busy}
-        />
-      )}{" "}
-      {((!business && step === 2) || (!business && step === 3)) && (
-        <OnboardingLink
-          title={step === 2 ? "Skip for now" : "Choose an area later"}
+          title="Choose an area later"
           disabled={busy}
           onPress={() => {
-            if (step === 2)
-              setPreferences((p) => ({ ...p, days: [], times: [] }));
-            else setPreferences((p) => ({ ...p, area: undefined }));
-            advance(step + 1);
+            setPreferences((p) => ({ ...p, area: undefined }));
+            advance(current + 1);
           }}
+        />
+      )}
+      {business && current === 0 && (
+        <OnboardingLink
+          title="Use a different account"
+          disabled={busy}
+          onPress={() => void signOut().catch((e) => setError(e.message))}
         />
       )}
     </>
   );
+  const later =
+    !business && !done ? (
+      <MotionPressable
+        accessibilityRole="button"
+        accessibilityLabel="Finish my profile later"
+        disabled={busy}
+        onPress={() => void explore()}
+        style={styles.later}
+      >
+        <Text style={[styles.laterText, busy && { color: c.muted }]}>
+          Later
+        </Text>
+      </MotionPressable>
+    ) : undefined;
   return (
     <OnboardingLayout
-      onBack={done || (business && step === 0) ? undefined : back}
-      step={done ? total : step + 1}
+      onBack={done || (business && current === 0) ? undefined : back}
+      step={done ? total : current + 1}
       total={total}
       busy={busy}
-      screenKey={done ? "done" : step}
+      screenKey={done ? "done" : id}
       footer={footer}
+      headerAction={later}
     >
       {done ? (
         <View style={styles.done}>
@@ -396,7 +449,7 @@ export function OnboardingFlow({
             title={
               business
                 ? "Your next chapter\nstarts nearby."
-                : `You’re all set,\n${name.trim().split(" ")[0]}!`
+                : `You’re all set,\n${firstName}!`
             }
             subtitle={
               business
@@ -428,169 +481,219 @@ export function OnboardingFlow({
         </View>
       ) : (
         <>
-          {step === 0 && (
+          {id === "name" && (
             <>
               <OnboardingHeading
                 kicker={business ? "Your business" : "About you"}
                 title={
                   business
-                    ? "Make your place\npart of the plan."
-                    : "Put a face to your hello."
+                    ? "First, what’s\nyour name?"
+                    : "What should we\ncall you?"
                 }
                 subtitle={
                   business
-                    ? "Start with the essentials. You can add more details later."
-                    : "A few details help people know who they’re meeting."
+                    ? "The owner or contact person for this place."
+                    : "This is how you’ll appear on plans and in chats."
                 }
               />
-              {!business && (
-                <View style={[ob.row, { marginBottom: 4 }]}>
-                  <MotionPressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Add a profile photo"
-                    disabled={busy}
-                    onPress={() => void choosePhoto()}
-                    style={styles.photo}
-                  >
-                    {photo || profile?.avatarUrl ? (
-                      <Image
-                        source={{ uri: photo ?? profile?.avatarUrl }}
-                        style={styles.photoImage}
-                        onError={() => {
-                          if (photo) {
-                            setPhoto(null);
-                            setUploadedPhoto(null);
-                            setError(
-                              "Your saved photo is no longer available. Choose it again; your other details are saved.",
-                            );
-                          }
-                        }}
-                      />
-                    ) : (
-                      <Text style={{ fontSize: 34 }}>😎</Text>
-                    )}
-                    <View style={styles.camera}>
-                      <Icon name="camera" size={13} color={c.white} />
-                    </View>
-                  </MotionPressable>
-                  <View style={ob.full}>
-                    <Text style={styles.summaryTitle}>
-                      {picking
-                        ? "Opening photos…"
-                        : photo
-                          ? "Looking good!"
-                          : "Add a photo"}
-                    </Text>
-                    <Text style={ob.help}>
-                      Optional. A familiar face makes the first hello easier.
-                    </Text>
-                  </View>
-                </View>
-              )}
               <OnboardingInput
-                label="Your name"
-                placeholder={
-                  business
-                    ? "Owner or contact person"
-                    : "What should we call you?"
-                }
+                label={business ? "Your name" : "First name or nickname"}
+                placeholder={business ? "e.g. Anjali" : "e.g. Sree"}
                 value={name}
                 onChangeText={setName}
                 editable={!busy}
                 maxLength={40}
+                autoFocus
                 autoCapitalize="words"
                 autoComplete="name"
+                returnKeyType="next"
+                onSubmitEditing={() => !hint && advance(current + 1)}
+                style={styles.bigInput}
               />
-              {business ? (
-                <>
-                  <OnboardingInput
-                    label="Business name"
-                    placeholder="e.g. Sunday Coffee"
-                    value={businessName}
-                    onChangeText={setBusinessName}
-                    editable={!busy}
-                    maxLength={80}
-                    autoCapitalize="words"
-                  />
-                  <Text style={ob.label}>What kind of place?</Text>
-                  <View
-                    style={ob.grid}
-                    accessibilityRole="radiogroup"
-                    accessibilityLabel="Business category"
-                  >
-                    {CATEGORIES.map(([art, label]) => (
-                      <MotionPressable
-                        key={label}
-                        disabled={busy}
-                        accessibilityRole="radio"
-                        accessibilityLabel={
-                          label === "Games" ? "Sports & games" : label
-                        }
-                        accessibilityState={{ checked: category === label }}
-                        aria-checked={category === label}
-                        onPress={() => setCategory(label)}
-                        style={[ob.tile, category === label && ob.selected]}
-                      >
-                        {art ? (
-                          <ActivityArt artwork={art} size={48} />
-                        ) : (
-                          <View style={ob.iconArt}>
-                            <Icon name="shopping-bag" size={22} color={c.ink} />
-                          </View>
-                        )}
-                        <Text style={ob.tileText}>
-                          {label === "Games" ? "Sports & games" : label}
-                        </Text>
-                      </MotionPressable>
-                    ))}
-                  </View>
-                </>
-              ) : (
-                <>
-                  <BirthdayField
-                    value={dob}
-                    onChange={setDob}
-                    disabled={busy}
-                    savedAge={profile?.age}
-                  />
-                  <Text style={ob.label}>Gender</Text>
-                  <View
-                    style={[ob.row, { flexWrap: "wrap" }]}
-                    accessibilityRole="radiogroup"
-                    accessibilityLabel="Gender"
-                  >
-                    {(
-                      [
-                        { value: "female", label: "Woman" },
-                        { value: "male", label: "Man" },
-                        { value: "other", label: "Other" },
-                      ] as const
-                    ).map((item) => (
-                      <MotionPressable
-                        key={item.value}
-                        accessibilityRole="radio"
-                        accessibilityLabel={item.label}
-                        accessibilityState={{ checked: gender === item.value }}
-                        aria-checked={gender === item.value}
-                        disabled={busy}
-                        onPress={() => setGender(item.value)}
-                        style={[
-                          ob.segment,
-                          gender === item.value && ob.selected,
-                        ]}
-                      >
-                        <Text style={ob.segmentText}>{item.label}</Text>
-                      </MotionPressable>
-                    ))}
-                  </View>
-                  <Text style={ob.help}>
-                    Used to check eligibility for gender-specific plans.
+            </>
+          )}
+          {id === "birthday" && (
+            <>
+              <OnboardingHeading
+                kicker="About you"
+                title={"When’s your\nbirthday?"}
+                subtitle="Only your age shows on your profile. Nearry is for ages 18+."
+              />
+              <BirthdayField
+                bare
+                value={dob}
+                onChange={setDob}
+                disabled={busy}
+                savedAge={profile?.age}
+              />
+              {age !== null && (!dob || !hint) && (
+                <View style={styles.ageCard}>
+                  <Text style={styles.ageEmoji}>🎂</Text>
+                  <Text style={styles.ageText}>
+                    {dob ? `You’re ${age}` : `Your saved age is ${age}`}
                   </Text>
-                </>
+                </View>
               )}
             </>
           )}
-          {!business && step === 1 && (
+          {id === "gender" && (
+            <>
+              <OnboardingHeading
+                kicker="About you"
+                title={"How do you\nidentify?"}
+                subtitle="Used only to check who can join women-only or men-only plans."
+              />
+              <View
+                style={styles.choices}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Gender"
+              >
+                {(
+                  [
+                    { value: "female", label: "Woman" },
+                    { value: "male", label: "Man" },
+                    { value: "other", label: "Other" },
+                  ] as const
+                ).map((item) => {
+                  const on = gender === item.value;
+                  return (
+                    <MotionPressable
+                      key={item.value}
+                      accessibilityRole="radio"
+                      accessibilityLabel={item.label}
+                      accessibilityState={{ checked: on }}
+                      aria-checked={on}
+                      disabled={busy}
+                      onPress={() =>
+                        chooseAndContinue(() => setGender(item.value))
+                      }
+                      style={[styles.choice, on && styles.choiceOn]}
+                    >
+                      <Text style={styles.choiceText}>{item.label}</Text>
+                      <View style={[styles.radio, on && styles.radioOn]}>
+                        {on && <Icon name="check" size={13} color={c.white} />}
+                      </View>
+                    </MotionPressable>
+                  );
+                })}
+              </View>
+            </>
+          )}
+          {id === "photo" && (
+            <>
+              <OnboardingHeading
+                kicker="About you"
+                title={firstName ? `Add a photo,\n${firstName}` : "Add a photo"}
+                subtitle="Optional. A familiar face makes the first hello easier."
+              />
+              <MotionPressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  photo || profile?.avatarUrl
+                    ? "Change profile photo"
+                    : "Add a profile photo"
+                }
+                disabled={busy}
+                onPress={() => void choosePhoto()}
+                style={styles.bigPhoto}
+              >
+                {photo || profile?.avatarUrl ? (
+                  <Image
+                    source={{ uri: photo ?? profile?.avatarUrl }}
+                    style={styles.bigPhotoImage}
+                    onError={() => {
+                      if (photo) {
+                        setPhoto(null);
+                        setUploadedPhoto(null);
+                        setError(
+                          "Your saved photo is no longer available. Choose it again; your other details are saved.",
+                        );
+                      }
+                    }}
+                  />
+                ) : (
+                  <Text style={{ fontSize: 64 }}>😎</Text>
+                )}
+                <View style={styles.bigCamera}>
+                  <Icon name="camera" size={20} color={c.white} />
+                </View>
+              </MotionPressable>
+              <Text style={styles.photoNote}>
+                {picking
+                  ? "Opening photos…"
+                  : photo || profile?.avatarUrl
+                    ? "Looking good! Tap to change it."
+                    : "Tap to choose a photo"}
+              </Text>
+            </>
+          )}
+          {id === "businessName" && (
+            <>
+              <OnboardingHeading
+                kicker="Your business"
+                title={"What’s your\nplace called?"}
+                subtitle="This is the name people see on your offers."
+              />
+              <OnboardingInput
+                label="Business name"
+                placeholder="e.g. Sunday Coffee"
+                value={businessName}
+                onChangeText={setBusinessName}
+                editable={!busy}
+                maxLength={80}
+                autoFocus
+                autoCapitalize="words"
+                returnKeyType="next"
+                onSubmitEditing={() => !hint && advance(current + 1)}
+                style={styles.bigInput}
+              />
+            </>
+          )}
+          {id === "category" && (
+            <>
+              <OnboardingHeading
+                kicker="Your business"
+                title={"What kind of\nplace is it?"}
+                subtitle="Pick the closest match. You can change it later."
+              />
+              <View
+                style={ob.grid}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Business category"
+              >
+                {CATEGORIES.map(([art, label]) => (
+                  <MotionPressable
+                    key={label}
+                    disabled={busy}
+                    accessibilityRole="radio"
+                    accessibilityLabel={
+                      label === "Games" ? "Sports & games" : label
+                    }
+                    accessibilityState={{ checked: category === label }}
+                    aria-checked={category === label}
+                    onPress={() => chooseAndContinue(() => setCategory(label))}
+                    style={[
+                      ob.tile,
+                      styles.bigTile,
+                      category === label && ob.selected,
+                    ]}
+                  >
+                    {art ? (
+                      <ActivityArt artwork={art} size={56} />
+                    ) : (
+                      <View style={ob.iconArt}>
+                        <Icon name="shopping-bag" size={22} color={c.ink} />
+                      </View>
+                    )}
+                    <Text style={ob.tileText}>
+                      {label === "Games" ? "Sports & games" : label}
+                    </Text>
+                  </MotionPressable>
+                ))}
+              </View>
+            </>
+          )}
+          {id === "interests" && (
             <>
               <OnboardingHeading
                 kicker="Your kind of plans"
@@ -626,12 +729,12 @@ export function OnboardingFlow({
               </Text>
             </>
           )}
-          {!business && step === 2 && (
+          {id === "free" && (
             <>
               <OnboardingHeading
                 kicker="Your week, your way"
                 title={"When are you\nusually free?"}
-                subtitle="Save the days and times that suit you. You can skip this."
+                subtitle="We’ll show plans that fit your week first."
               />
               <Text style={ob.label}>Days</Text>
               <View style={[ob.row, { flexWrap: "wrap", gap: 6 }]}>
@@ -714,7 +817,7 @@ export function OnboardingFlow({
               </View>
             </>
           )}
-          {step === (business ? 1 : 3) && (
+          {id === "area" && (
             <OnboardingLocation
               business={business}
               value={preferences}
@@ -728,10 +831,10 @@ export function OnboardingFlow({
               onBusyChange={setLocationBusy}
             />
           )}
-          {!business && step === 3 && (
+          {!business && id === "area" && (
             <Text style={styles.areaHint}>{AREA_SIGNUP_HINT}</Text>
           )}
-          {step === review && (
+          {id === "rules" && (
             <>
               <OnboardingHeading
                 kicker={business ? "One last look" : "Good company starts here"}
@@ -753,7 +856,7 @@ export function OnboardingFlow({
                 <Text style={ob.help}>
                   {business
                     ? `${category} · ${area}`
-                    : `${age} · ${gender === "female" ? "Woman" : gender === "male" ? "Man" : "Other"}${preferences.area ? " · " + preferences.area.label : ""}`}
+                    : `${age} · ${genderLabel}${preferences.area ? " · " + preferences.area.label : ""}`}
                 </Text>
                 {business && <Text style={ob.help}>Contact: {name}</Text>}
               </View>
@@ -802,13 +905,6 @@ export function OnboardingFlow({
               {error || draft.error}
             </Text>
           )}
-          {business && step === 0 && (
-            <OnboardingLink
-              title="Use a different account"
-              disabled={busy}
-              onPress={() => void signOut().catch((e) => setError(e.message))}
-            />
-          )}
         </>
       )}
       {avatarCropper}
@@ -817,28 +913,84 @@ export function OnboardingFlow({
 }
 const styles = StyleSheet.create({
   areaHint: { fontSize: 13, lineHeight: 19, color: c.muted, marginTop: 12 },
-  photo: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
+  hint: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: c.muted,
+    textAlign: "center",
+    marginTop: 2,
+  },
+  later: { paddingHorizontal: 6, paddingVertical: 8 },
+  laterText: { fontSize: 14, ...weight("600"), color: c.orange },
+  bigInput: { fontSize: 20, minHeight: 60 },
+  ageCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    alignSelf: "flex-start",
+    marginTop: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 14,
     backgroundColor: c.peach,
+  },
+  ageEmoji: { fontSize: 20 },
+  ageText: { fontSize: 15, ...weight("600"), color: c.ink },
+  choices: { gap: 12 },
+  choice: {
+    minHeight: 64,
+    paddingHorizontal: 20,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: c.line,
+    backgroundColor: c.white,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  choiceOn: { backgroundColor: c.peach, borderColor: c.orange },
+  choiceText: { fontSize: 18, ...weight("600"), color: c.ink },
+  radio: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: c.line,
     alignItems: "center",
     justifyContent: "center",
   },
-  photoImage: { width: 74, height: 74, borderRadius: 37 },
-  camera: {
+  radioOn: { backgroundColor: c.orange, borderColor: c.orange },
+  bigPhoto: {
+    alignSelf: "center",
+    width: 168,
+    height: 168,
+    borderRadius: 84,
+    backgroundColor: c.peach,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 12,
+  },
+  bigPhotoImage: { width: 168, height: 168, borderRadius: 84 },
+  bigCamera: {
     position: "absolute",
-    right: -4,
-    bottom: -3,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 3,
+    right: 6,
+    bottom: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 4,
     borderColor: c.paper,
     backgroundColor: c.orange,
     alignItems: "center",
     justifyContent: "center",
   },
+  photoNote: {
+    textAlign: "center",
+    fontSize: 14,
+    color: c.muted,
+    marginTop: 16,
+  },
+  bigTile: { minHeight: 118 },
   summaryTitle: {
     fontSize: 14,
     lineHeight: 21,
