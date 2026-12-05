@@ -12,11 +12,14 @@ export function BirthdayField({
   onChange,
   disabled = false,
   savedAge,
+  bare = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   savedAge?: number;
+  /** On its own signup screen the heading already says what this is. */
+  bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [year, month, day] = value.split("-");
@@ -38,7 +41,7 @@ export function BirthdayField({
   const safe = ageFromBirthday(value) !== null ? parsed : latest;
   return (
     <View>
-      <Text style={ob.label}>Date of birth</Text>
+      {!bare && <Text style={ob.label}>Date of birth</Text>}
       {Platform.OS === "web" ? (
         <View style={styles.webFields}>
           {(
@@ -100,14 +103,16 @@ export function BirthdayField({
       {open && Platform.OS === "ios" && (
         <OnboardingLink title="Done" onPress={() => setOpen(false)} />
       )}
-      <Text style={ob.help}>
-        {savedAge && !value
-          ? `Your saved age is ${savedAge}. Choose a birthday only to update it. `
-          : ""}
-        Only your age is saved to your profile. Unfinished setup stays on this
-        device. Nearry is for ages 18+.
-      </Text>
-      {!!value && ageFromBirthday(value) === null && (
+      {!bare && (
+        <Text style={ob.help}>
+          {savedAge && !value
+            ? `Your saved age is ${savedAge}. Choose a birthday only to update it. `
+            : ""}
+          Only your age is saved to your profile. Unfinished setup stays on this
+          device. Nearry is for ages 18+.
+        </Text>
+      )}
+      {!bare && !!value && ageFromBirthday(value) === null && (
         <Text accessibilityRole="alert" style={ob.error}>
           Enter a valid birthday. Your age must be between 18 and 100.
         </Text>
