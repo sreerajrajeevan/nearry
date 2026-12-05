@@ -1,6 +1,6 @@
 # Play test release — 16 November 2026
 
-The `play-test` EAS profile builds a store-distribution AAB using the existing private upload key via ignored local credentials. It explicitly disables general email OTP and enables password sign-in for the two provisioned review accounts. Regular testers use Google. The normal production profile keeps its existing authentication settings; a verified sender domain is still required before enabling general email codes for the public release.
+The `play-test` EAS profile builds a store-distribution AAB using the existing private upload key via ignored local credentials. Both `play-test` and `production` offer Google, six-digit email codes and password sign-in for the two provisioned review accounts. Email codes are sent by Supabase Auth through Resend from `no-reply@getnearry.com`; the domain is verified in Resend (DKIM, SPF and DMARC records in Cloudflare), so `NEARRY_EMAIL_SENDER_VERIFIED=true` is set. Supabase allows 100 auth emails an hour with at least 60 seconds between emails to the same address, matching the app's resend timer.
 
 ## Hosted pages
 
@@ -14,7 +14,7 @@ Public operator label: Nearry. Support/privacy contact: nearrysupport@gmail.com.
 
 ## App access
 
-On either account lane's sign-in page, choose **App review access** and enter the separately supplied review email and password. These accounts use normal Supabase authentication and database permissions, have preconfigured profiles, and have no admin privileges. The Business review account is preverified with a clearly labelled sample venue. Passwords are kept in private local release instructions and must be supplied only through Play Console App access, never in Git, app source, issues or a public PR. Login-disabled home-sample accounts are not review credentials.
+There is no visible review link. On the sign-in page, type the supplied review email into the email box and tap **Continue with email**; for these two addresses the app asks for the password instead of sending a code. Put exactly that in Play Console → App content → App access: *"On the sign-in screen, enter the email below, tap Continue with email, then enter the password."* These accounts use normal Supabase authentication and database permissions, have preconfigured profiles, and have no admin privileges. The Business review account is preverified with a clearly labelled sample venue. Passwords are kept in private local release instructions and must be supplied only through Play Console App access, never in Git, app source, issues or a public PR. Login-disabled home-sample accounts are not review credentials.
 
 ## Build and test
 

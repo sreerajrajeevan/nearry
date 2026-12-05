@@ -218,13 +218,13 @@ export function OnboardingHeading({
   title,
   subtitle,
 }: {
-  kicker: string;
+  kicker?: string;
   title: string;
   subtitle?: string;
 }) {
   return (
     <View>
-      <Text style={ob.kicker}>{kicker}</Text>
+      {!!kicker && <Text style={ob.kicker}>{kicker}</Text>}
       <Text accessibilityRole="header" style={ob.title}>
         {title}
       </Text>

@@ -52,9 +52,9 @@ function fixture() {
   };
 }
 
-test("explore and later CompleteProfile restore the same fields and each of the five personal steps", async () => {
+test("explore and later CompleteProfile restore the same fields and each of the eight personal screens", async () => {
   const f = fixture();
-  for (const step of [0, 1, 2, 3, 4]) {
+  for (const step of [0, 1, 2, 3, 4, 5, 6, 7]) {
     const before = { ...complete, step };
     await f.store.open("sree", "personal").save(before);
     // A new store instance represents an app restart, not just screen memory.
@@ -78,7 +78,19 @@ test("partially entered details stay filled without skipping required age, gende
   const restored = (await f.store.open("sree", "personal").read())!;
   assert.equal(restored.name, "S");
   assert.equal(restored.dob, "1998-03-");
+  // The first unanswered question wins: the name, then birthday, then gender.
   assert.equal(onboardingResumeStep(restored, "personal"), 0);
+  assert.equal(
+    onboardingResumeStep({ ...restored, name: "Sree" }, "personal"),
+    1,
+  );
+  assert.equal(
+    onboardingResumeStep(
+      { ...restored, name: "Sree", dob: complete.dob },
+      "personal",
+    ),
+    2,
+  );
   // Legacy accounts can complete later with a server-saved age and no full birthday.
   assert.equal(
     onboardingResumeStep({ ...complete, dob: "", step: 3 }, "personal", 25),
@@ -97,21 +109,26 @@ test("business steps resume independently, and an incomplete business area retur
   await f.store.open("sree", "business").save(business);
   const restored = (await f.store.open("sree", "business").read())!;
   assert.equal(onboardingResumeStep(restored, "business"), 2);
-  assert.equal(onboardingResumeStep({ ...restored, area: "" }, "business"), 1);
+  assert.equal(
+    onboardingResumeStep({ ...restored, step: 4, area: "" }, "business"),
+    3,
+  );
+  assert.equal(
+    onboardingResumeStep({ ...restored, step: 4, category: "" }, "business"),
+    2,
+  );
   assert.equal(await f.store.open("sree", "personal").read(), null);
   assert.equal(await f.store.open("friend", "business").read(), null);
 });
 test("drafts never record terms consent, session tokens or completion flags", async () => {
   const f = fixture();
-  await f.store
-    .open("sree", "personal")
-    .save({
-      ...complete,
-      agreed: true,
-      termsAccepted: true,
-      onboardingCompleted: true,
-      accessToken: "not-a-real-token",
-    } as OnboardingDraft);
+  await f.store.open("sree", "personal").save({
+    ...complete,
+    agreed: true,
+    termsAccepted: true,
+    onboardingCompleted: true,
+    accessToken: "not-a-real-token",
+  } as OnboardingDraft);
   const raw = [...f.values.values()][0];
   for (const key of [
     "agreed",

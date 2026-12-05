@@ -136,3 +136,24 @@ test("public release requires share/crash configuration and an explicitly verifi
     [],
   );
 });
+
+test("Play release workflow can set the Android version code", () => {
+  const appConfig = require("../app.config.js");
+  const base = require("../app.json").expo;
+  const withCode = (value: string | undefined) => {
+    const saved = process.env.ANDROID_VERSION_CODE;
+    if (value === undefined) delete process.env.ANDROID_VERSION_CODE;
+    else process.env.ANDROID_VERSION_CODE = value;
+    try {
+      return appConfig({ config: base }).android;
+    } finally {
+      if (saved === undefined) delete process.env.ANDROID_VERSION_CODE;
+      else process.env.ANDROID_VERSION_CODE = saved;
+    }
+  };
+  assert.equal(withCode(undefined).versionCode, base.android.versionCode);
+  assert.equal(withCode("42").versionCode, 42);
+  assert.equal(withCode("42").package, "com.nearry.app");
+  for (const bad of ["0", "-3", "4.5", "abc"])
+    assert.throws(() => withCode(bad), /ANDROID_VERSION_CODE/);
+});

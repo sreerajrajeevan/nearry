@@ -1,11 +1,9 @@
 import type { Profile } from "./mappers";
 import {
-  ageFromBirthday,
   onboardingPreferences,
   type OnboardingPreferences,
 } from "../utils/onboarding";
-import { validatePersonalDetails } from "../utils/profileReadiness";
-import { isValidBusinessName } from "../utils/validation";
+import { firstIncompleteStep, onboardingSteps } from "../utils/onboardingSteps";
 
 export type OnboardingDraft = {
   step: number;
@@ -48,31 +46,17 @@ export function initialOnboardingDraft(
   };
 }
 
-/** Restore progress, but never skip an invalid or incomplete required page. */
+/** Restore progress, but never skip a required screen that isn't answered. */
 export function onboardingResumeStep(
   draft: OnboardingDraft,
   role: Role,
   savedAge?: number,
 ): number {
-  const complete =
-    role === "business"
-      ? isValidBusinessName(draft.businessName) &&
-        draft.name.trim().length >= 2 &&
-        draft.name.trim().length <= 40 &&
-        !!draft.category
-      : !validatePersonalDetails(
-          draft.name,
-          draft.gender,
-          String(
-            draft.dob ? (ageFromBirthday(draft.dob) ?? "") : (savedAge ?? ""),
-          ),
-        );
-  if (!complete) return 0;
-  const step = Math.max(
+  const saved = Math.max(
     0,
-    Math.min(role === "business" ? 2 : 4, Math.floor(draft.step)),
+    Math.min(onboardingSteps(role).length - 1, Math.floor(draft.step) || 0),
   );
-  return role === "business" && step > 1 && !draft.area.trim() ? 1 : step;
+  return Math.min(saved, firstIncompleteStep(role, draft, savedAge));
 }
 
 function parseDraft(
@@ -106,7 +90,7 @@ function parseDraft(
         : null;
     return {
       step: Number.isInteger(d.step)
-        ? Math.max(0, Math.min(role === "business" ? 2 : 4, d.step))
+        ? Math.max(0, Math.min(onboardingSteps(role).length - 1, d.step))
         : 0,
       name: text("name", 40),
       dob: text("dob", 10),
