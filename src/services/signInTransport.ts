@@ -1,4 +1,9 @@
 import { reportBackendFailure } from "./diagnostics";
+
+// POST is also used for RPC reads. Only these audited, side-effect-free
+// functions can be replayed; never infer safety from an arbitrary RPC name.
+const READ_RPCS = new Set(["get_my_profile", "activity_requests"]);
+const TRANSIENT_GATEWAY = new Set([502, 503, 504]);
 /** Bound backend reads/writes so a stalled connection cannot leave buttons busy forever. */
 export function createSignInFetch(
   baseUrl: string,
@@ -17,6 +22,20 @@ export function createSignInFetch(
         ? Math.min(timeoutMs, 5_000)
         : timeoutMs;
     const controller = new AbortController();
+    const method = (
+      init?.method ??
+      (typeof Request !== "undefined" && input instanceof Request
+        ? input.method
+        : "GET")
+    ).toUpperCase();
+    const rpc = address.pathname.match(/^\/rest\/v1\/rpc\/([^/]+)$/)?.[1];
+    const safeRead =
+      address.pathname.startsWith("/rest/v1/") &&
+      (["GET", "HEAD"].includes(method) ||
+        (method === "POST" && !!rpc && READ_RPCS.has(rpc)));
+    // A Request body is single-use. Fetch clones so an allowed retry has the
+    // exact same body without consuming the caller's original Request.
+    const replayable = init?.body == null || typeof init.body === "string";
     const upstream =
       init?.signal ??
       (typeof Request !== "undefined" && input instanceof Request
@@ -26,6 +45,7 @@ export function createSignInFetch(
     if (upstream?.aborted) abort();
     else upstream?.addEventListener("abort", abort, { once: true });
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
         reportBackendFailure("timeout");
@@ -39,10 +59,36 @@ export function createSignInFetch(
       }, deadlineMs);
     });
     const request = (async () => {
-      const response = await fetcher(input, {
-        ...init,
-        signal: controller.signal,
-      });
+      const send = () => {
+        if (controller.signal.aborted) throw new Error("Request cancelled.");
+        return fetcher(
+          typeof Request !== "undefined" && input instanceof Request
+            ? input.clone()
+            : input,
+          { ...init, signal: controller.signal },
+        );
+      };
+      let response = await send();
+      if (safeRead && replayable && TRANSIENT_GATEWAY.has(response.status)) {
+        // Read and release the failed body before retrying. Both attempts and
+        // this short backoff share the original deadline (not 20s each).
+        await response.text();
+        await new Promise<void>((resolve, reject) => {
+          const cancelled = () => {
+            clearTimeout(retryTimer);
+            reject(new Error("Request cancelled."));
+          };
+          if (controller.signal.aborted) return cancelled();
+          controller.signal.addEventListener("abort", cancelled, {
+            once: true,
+          });
+          retryTimer = setTimeout(() => {
+            controller.signal.removeEventListener("abort", cancelled);
+            resolve();
+          }, 250);
+        });
+        response = await send();
+      }
       if (response.status >= 500) reportBackendFailure("server");
       // Include a stalled response body in the deadline, not just its headers.
       // Native JSON upload responses use text; only actual file downloads need
@@ -65,6 +111,7 @@ export function createSignInFetch(
       return await Promise.race([request, deadline]);
     } finally {
       clearTimeout(timer);
+      clearTimeout(retryTimer);
       upstream?.removeEventListener("abort", abort);
     }
   };
