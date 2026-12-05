@@ -11,12 +11,8 @@ export function PersonalAuthScreen({ navigation, route }: Props) {
   return (
     <AuthScreen
       accountType="personal"
-      kicker="Personal"
       mode={mode}
       onBack={() => navigation.goBack()}
-      onSwitchMode={() =>
-        navigation.setParams({ mode: mode === "login" ? "signup" : "login" })
-      }
     />
   );
 }

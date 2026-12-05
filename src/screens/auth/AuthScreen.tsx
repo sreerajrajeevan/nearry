@@ -6,6 +6,7 @@ import {
 import { signInReviewer } from "../../services/reviewerAuth";
 import {
   emailOtpEnabled,
+  isReviewerEmail,
   reviewerLoginEnabled,
 } from "../../utils/authAvailability";
 import { AuthPresentation } from "./AuthPresentation";
@@ -20,9 +21,7 @@ import { AccountType } from "../../navigation/types";
 
 type Props = {
   accountType: AccountType;
-  kicker: string;
   mode: "login" | "signup";
-  onSwitchMode: () => void;
   onBack: () => void;
 };
 
@@ -31,13 +30,7 @@ type Props = {
  * No passwords, no phone numbers. The saved profile's account type —
  * not this screen's lane — decides where the user lands after login.
  */
-export function AuthScreen({
-  accountType,
-  kicker,
-  mode,
-  onSwitchMode,
-  onBack,
-}: Props) {
+export function AuthScreen({ accountType, mode, onBack }: Props) {
   const isLogin = mode === "login";
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -95,11 +88,18 @@ export function AuthScreen({
       return setError("Please wait before requesting another code.");
     const clean = normalizeEmail(email);
     if (!isValidEmail(clean)) return setError("Enter a valid email address.");
+    // Play reviewers use provisioned accounts with a password, not a code.
+    if (reviewerLoginEnabled && isReviewerEmail(clean)) {
+      setEmail(clean);
+      setReviewerMode(true);
+      return;
+    }
     const run = version.current;
     actionLock.current = true;
     setPendingAction("send");
     try {
-      await sendOtp(clean, accountType, undefined, !isLogin);
+      // The same code signs people in or creates their account.
+      await sendOtp(clean, accountType, undefined, true);
       cooldowns.current.record(clean);
       if (run !== version.current) return;
       setSentTo(clean);
@@ -183,13 +183,7 @@ export function AuthScreen({
       password={password}
       setPassword={setPassword}
       reviewer={reviewer}
-      toggleReviewer={() => {
-        setReviewerMode(!reviewerMode);
-        setStep("email");
-        setPassword("");
-        setError(null);
-      }}
-      kicker={kicker}
+      business={accountType === "business"}
       isLogin={isLogin}
       step={step}
       email={email}
@@ -214,13 +208,14 @@ export function AuthScreen({
       confirmCode={confirmCode}
       google={google}
       changeEmail={() => {
+        setReviewerMode(false);
+        setPassword("");
         setStep("email");
         setCode("");
         setError(null);
         setResendAt(cooldowns.current.expiresAt(email));
       }}
       onBack={onBack}
-      onSwitchMode={onSwitchMode}
       onTerms={() => navigation.navigate("Legal", { page: "terms" })}
       onPrivacy={() => navigation.navigate("Legal", { page: "privacy" })}
     />
