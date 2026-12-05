@@ -31,8 +31,11 @@ jobs:
     timeout-minutes: 60
     env:
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
-      # Same sign-in settings as the EAS production profile in eas.json.
-      EXPO_PUBLIC_EMAIL_OTP_ENABLED: "false"
+      # Same sign-in settings as the EAS production profile in eas.json:
+      # Google, email codes (sent by Resend from no-reply@getnearry.com) and
+      # App review access for Play reviewers.
+      EXPO_PUBLIC_EMAIL_OTP_ENABLED: "true"
+      NEARRY_EMAIL_SENDER_VERIFIED: "true"
       EXPO_PUBLIC_REVIEWER_LOGIN_ENABLED: "true"
       EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
