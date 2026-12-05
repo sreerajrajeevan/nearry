@@ -524,17 +524,20 @@ export function PlanGroupScreen({ route, navigation }: Props) {
             {sendError} Your message is still here; tap Send to retry.
           </Text>
         )}
-        <ChatComposer
-          value={draft}
-          onChangeText={setDraft}
-          onSend={() => void send()}
-          sending={sending}
-          disabled={!group || group.cancelled}
-          placeholder="Message your group…"
-          label="Group message"
-          sendLabel="Send group message"
-          bottomInset={keyboard ? 8 : Math.max(insets.bottom, 8)}
-        />
+        {/* No message box while the group can't be opened. */}
+        {state !== "error" && (
+          <ChatComposer
+            value={draft}
+            onChangeText={setDraft}
+            onSend={() => void send()}
+            sending={sending}
+            disabled={!group || group.cancelled}
+            placeholder="Message your group…"
+            label="Group message"
+            sendLabel="Send group message"
+            bottomInset={keyboard ? 8 : Math.max(insets.bottom, 8)}
+          />
+        )}
         <Modal
           visible={details && !!group}
           transparent

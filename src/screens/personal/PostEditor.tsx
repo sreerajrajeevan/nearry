@@ -66,6 +66,8 @@ import {
   savePhotoSelection,
 } from "../../services/postPhotos";
 
+const NOT_HOST = "Only the host can edit this post.";
+
 const TAG_OPTIONS = [
   "sports",
   "music",
@@ -252,8 +254,7 @@ export function PostEditor({
       .then(([post, savedPhotos]) => {
         if (!active) return;
         if (!post) throw new Error("Post not found.");
-        if (!profile || post.authorId !== profile.id)
-          throw new Error("Only the host can edit this post.");
+        if (!profile || post.authorId !== profile.id) throw new Error(NOT_HOST);
         if (!postState(post).canEdit)
           throw new Error("Only upcoming, open posts can be edited.");
         setOriginal(post);
@@ -579,8 +580,17 @@ export function PostEditor({
     return (
       <Screen>
         <EmptyState title="Could not open this editor" hint={loadError} />
-        <Button title="Retry" onPress={() => setRetry((n) => n + 1)} />
-        {onCancel && <Button title="Back" variant="ghost" onPress={onCancel} />}
+        {/* Retrying can't help when this isn't your plan. */}
+        {loadError !== NOT_HOST && (
+          <Button title="Retry" onPress={() => setRetry((n) => n + 1)} />
+        )}
+        {onCancel && (
+          <Button
+            title="Back"
+            variant={loadError === NOT_HOST ? "primary" : "ghost"}
+            onPress={onCancel}
+          />
+        )}
       </Screen>
     );
   const days = composerDays();

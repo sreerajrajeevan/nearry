@@ -170,7 +170,7 @@ export function PostLocationField({
           <Input
             clearable
             label={manual ? "Place name" : undefined}
-            placeholder="Search a venue, landmark or address"
+            placeholder="Venue or landmark"
             value={query}
             maxLength={120}
             editable={!disabled && !locating}

@@ -1,4 +1,5 @@
 import { Alert } from "../../services/appAlert";
+import { EmptyState } from "../../components/EmptyState";
 import {
   AccountMenuGroup,
   AccountMenuRow,
@@ -236,7 +237,10 @@ export function BlockedUsersScreen({ navigation }: { navigation: Nav }) {
       ) : state === "loading" ? (
         <LoadingState label="Loading blocked accounts…" layout="compact" />
       ) : !data?.length ? (
-        <Text style={styles.copy}>You haven't blocked anyone.</Text>
+        <EmptyState
+          title="You haven't blocked anyone"
+          hint="People you block can't message you or see your plans."
+        />
       ) : (
         data.map((user) => (
           <View key={user.id} style={styles.row}>
@@ -274,7 +278,10 @@ export function MyReportsScreen({ navigation }: { navigation: Nav }) {
       ) : state === "loading" ? (
         <LoadingState label="Loading your reports…" layout="compact" />
       ) : !data?.length ? (
-        <Text style={styles.copy}>You haven't submitted any reports.</Text>
+        <EmptyState
+          title="No reports yet"
+          hint="If something feels wrong, report it from the profile, plan or chat. You can follow it here."
+        />
       ) : (
         data.map((report) => (
           <View key={report.id} style={styles.section}>
