@@ -11,12 +11,8 @@ export function BusinessAuthScreen({ navigation, route }: Props) {
   return (
     <AuthScreen
       accountType="business"
-      kicker="Business"
       mode={mode}
       onBack={() => navigation.goBack()}
-      onSwitchMode={() =>
-        navigation.setParams({ mode: mode === "login" ? "signup" : "login" })
-      }
     />
   );
 }
