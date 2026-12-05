@@ -4,11 +4,11 @@ The `play-test` EAS profile builds a store-distribution AAB using the existing p
 
 ## Hosted pages
 
-- Support: https://nearry-support.dark-wasp-5372.chatgpt.site/
-- Privacy: https://nearry-support.dark-wasp-5372.chatgpt.site/privacy.html
-- Account deletion: https://nearry-support.dark-wasp-5372.chatgpt.site/delete-account.html
-- Child safety: https://nearry-support.dark-wasp-5372.chatgpt.site/child-safety.html
-- Terms: https://nearry-support.dark-wasp-5372.chatgpt.site/terms.html
+- Support: https://getnearry.com/
+- Privacy: https://getnearry.com/privacy.html
+- Account deletion: https://getnearry.com/delete-account.html
+- Child safety: https://getnearry.com/child-safety.html
+- Terms: https://getnearry.com/terms.html
 
 Public operator label: Nearry. Support/privacy contact: nearrysupport@gmail.com. The account owner must monitor this mailbox and the admin reporting/review queues. Policy publication does not itself operate a moderation service.
 
