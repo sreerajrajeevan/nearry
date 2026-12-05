@@ -9,21 +9,23 @@ Sharing a plan sends its title, time, place and a link.
 - **With setup**, the link opens that exact plan in the app, and sends people
   without the app to the Play Store.
 
-## Setup (once)
+## Hosting
 
-Builds now default to `https://sreerajrajeevan.github.io/nearry/open.html`
-(in `eas.json` and the APK workflow). The page lives on the `gh-pages`
-branch (`open.html` and `.nojekyll` only).
+Builds default to `https://getnearry.com/open.html` (in `eas.json` and both
+GitHub build workflows). The site is served by GitHub Pages from the
+`gh-pages` branch, with `CNAME` set to `getnearry.com`, and DNS in Cloudflare:
 
-1. GitHub → the nearry repo → Settings → Pages → Build and deployment →
-   **Deploy from a branch** → `gh-pages` / root → Save. This is the only
-   manual step.
-2. Build a new APK/AAB. Shared plans link to `…/open.html?plan=<id>`, and a
-   venue's QR card links to `…/open.html?newplan=<venue id>`.
+- `getnearry.com` CNAME `sreerajrajeevan.github.io` (DNS only)
+- `www` CNAME `sreerajrajeevan.github.io` (DNS only)
 
-To host the page somewhere else, set the GitHub Actions variable (and EAS
-environment variable) `EXPO_PUBLIC_SHARE_URL` to its full https address.
-`npm run legal:export` also writes `open.html`.
+The branch holds `open.html` plus the public policy pages from
+`npm run legal:export` (`index`, `privacy`, `terms`, `delete-account`,
+`child-safety`). Older links to `sreerajrajeevan.github.io/nearry/…` are
+redirected by GitHub Pages, so links in already-installed builds keep working.
+
+Shared plans link to `…/open.html?plan=<id>`, and a venue's QR card links to
+`…/open.html?newplan=<venue id>`. To host the page elsewhere, set the GitHub
+Actions variable (and EAS environment variable) `EXPO_PUBLIC_SHARE_URL`.
 
 ## New-plan links
 

@@ -11,7 +11,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_SHARE_URL": "https://sreerajrajeevan.github.io/nearry/open.html"
+        "EXPO_PUBLIC_SHARE_URL": "https://getnearry.com/open.html"
       }
     },
     "production": {
@@ -25,7 +25,7 @@
       "env": {
         "EXPO_PUBLIC_EMAIL_OTP_ENABLED": "true",
         "EXPO_PUBLIC_REVIEWER_LOGIN_ENABLED": "true",
-        "EXPO_PUBLIC_SHARE_URL": "https://sreerajrajeevan.github.io/nearry/open.html",
+        "EXPO_PUBLIC_SHARE_URL": "https://getnearry.com/open.html",
         "NEARRY_EMAIL_SENDER_VERIFIED": "true"
       }
     },
@@ -34,7 +34,7 @@
       "env": {
         "EXPO_PUBLIC_EMAIL_OTP_ENABLED": "true",
         "EXPO_PUBLIC_REVIEWER_LOGIN_ENABLED": "true",
-        "EXPO_PUBLIC_SHARE_URL": "https://sreerajrajeevan.github.io/nearry/open.html",
+        "EXPO_PUBLIC_SHARE_URL": "https://getnearry.com/open.html",
         "NEARRY_EMAIL_SENDER_VERIFIED": "true"
       },
       "credentialsSource": "local"
