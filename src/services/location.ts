@@ -34,7 +34,13 @@ export async function getCurrentPosition(): Promise<LatLng | null> {
   }
 }
 
-/** Refreshes the position only when permission was already given: never prompts. */
+/**
+ * Refreshes the position only when permission was already given: never
+ * prompts. On Android a plain position request can open Google's "Location
+ * Accuracy" dialog; the dialog pauses the app and dismissing it resumes it,
+ * which re-runs this refresh, so it must never show that dialog. If the phone's
+ * settings rule out a fresh fix, fall back to the last known position.
+ */
 export async function getPositionIfAllowed(): Promise<LatLng | null> {
   try {
     const { status } = await withDeadline(
@@ -42,15 +48,30 @@ export async function getPositionIfAllowed(): Promise<LatLng | null> {
       3_000,
     );
     if (status !== "granted") return null;
+  } catch {
+    return null;
+  }
+  try {
     const pos = await withDeadline(
       Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
+        mayShowUserSettingsDialog: false,
       }),
       10_000,
     );
     return { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
   } catch {
-    return null;
+    try {
+      const last = await withDeadline(
+        Location.getLastKnownPositionAsync({ maxAge: 30 * 60_000 }),
+        3_000,
+      );
+      return last
+        ? { latitude: last.coords.latitude, longitude: last.coords.longitude }
+        : null;
+    } catch {
+      return null;
+    }
   }
 }
 
