@@ -19,7 +19,14 @@ $$;
 
 revoke all on function public.block_spatial_ref_sys_writes() from public, anon, authenticated;
 
-drop trigger if exists spatial_ref_sys_read_only on public.spatial_ref_sys;
-create trigger spatial_ref_sys_read_only
-  before insert or update or delete or truncate on public.spatial_ref_sys
-  for each statement execute function public.block_spatial_ref_sys_writes();
+-- Skipped where PostGIS isn't installed (e.g. the test database).
+do $$
+begin
+  if to_regclass('public.spatial_ref_sys') is not null then
+    drop trigger if exists spatial_ref_sys_read_only on public.spatial_ref_sys;
+    create trigger spatial_ref_sys_read_only
+      before insert or update or delete or truncate on public.spatial_ref_sys
+      for each statement execute function public.block_spatial_ref_sys_writes();
+  end if;
+end;
+$$;
