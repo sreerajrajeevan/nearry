@@ -78,7 +78,8 @@ export function OnboardingLocation({
       try {
         const [address] = await withDeadline(
           Location.reverseGeocodeAsync(position),
-          5000,
+          // Naming the area is a nicety; don't hold the step up for it.
+          2000,
         );
         label =
           [
