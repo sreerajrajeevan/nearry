@@ -97,17 +97,23 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
     const run = version.current;
     actionLock.current = true;
     setPendingAction("send");
+    // Sending the email takes Supabase a few seconds, so show the code step
+    // straight away and go back if the send fails.
+    const wasStep = step;
+    setSentTo(clean);
+    setCode("");
+    setStep("code");
     try {
       // The same code signs people in or creates their account.
       await sendOtp(clean, accountType, undefined, true);
       cooldowns.current.record(clean);
       if (run !== version.current) return;
-      setSentTo(clean);
       setResendAt(cooldowns.current.expiresAt(clean));
-      setCode("");
-      setStep("code");
     } catch (e) {
-      if (run === version.current) fail(e);
+      if (run === version.current) {
+        setStep(wasStep);
+        fail(e);
+      }
     } finally {
       actionLock.current = false;
       if (run === version.current) setPendingAction(null);

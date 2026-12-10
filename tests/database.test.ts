@@ -4784,6 +4784,37 @@ test("plan inbox uses the plan calendar before the 200 group limit and returns r
   assert.deepEqual(fallback, legacy);
 });
 
+test("safe_timezone keeps real zones and falls back for anything else", async () => {
+  const zone = async (z: string | null) =>
+    (await db.query("select safe_timezone($1) z", [z])).rows[0].z;
+  assert.equal(await zone("Asia/Kolkata"), "Asia/Kolkata");
+  assert.equal(await zone("Pacific/Kiritimati"), "Pacific/Kiritimati");
+  assert.equal(
+    await zone("America/Argentina/Buenos_Aires"),
+    "America/Argentina/Buenos_Aires",
+  );
+  assert.equal(await zone("UTC"), "UTC");
+  for (const bad of [
+    null,
+    "",
+    "not-a-timezone",
+    "Mars/Olympus",
+    "Asia/Kolkata'; select 1--",
+    "x".repeat(80),
+  ])
+    assert.equal(await zone(bad), "Asia/Kolkata", String(bad));
+  for (const role of ["anon", "authenticated"])
+    assert.equal(
+      (
+        await db.query(
+          "select has_function_privilege($1,'public.safe_timezone(text)','execute') ok",
+          [role],
+        )
+      ).rows[0].ok,
+      false,
+    );
+});
+
 test("legacy host-only groups are hidden without losing custom names or message history", async () => {
   const owner = "00000000-0000-0000-0000-000000003601",
     participant = "00000000-0000-0000-0000-000000003602",

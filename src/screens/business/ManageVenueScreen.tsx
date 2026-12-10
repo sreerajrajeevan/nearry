@@ -50,11 +50,17 @@ export function ManageVenueScreen() {
     setError("");
     try {
       const state = await getMyBusinessVenue();
-      const mine = state.venue ? await getVenue(state.venue.id) : null;
+      // The venue and its photos only need the id: fetch them together.
+      const [mine, photos] = state.venue
+        ? await Promise.all([
+            getVenue(state.venue.id),
+            listVenuePhotos(state.venue.id),
+          ])
+        : [null, []];
       setVenue(mine);
       if (mine) {
         setAmenities(mine.amenities ?? []);
-        setPhotos(await listVenuePhotos(mine.id));
+        setPhotos(photos);
       }
     } catch {
       setError(

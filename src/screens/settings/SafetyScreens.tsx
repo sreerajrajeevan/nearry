@@ -36,6 +36,7 @@ import {
   setNotificationCategory,
   setPushEnabled,
   type NotificationCategory,
+  type NotificationPreferences,
 } from "../../services/safety";
 import { switchesFor } from "../../utils/notificationSettings";
 import { OnboardingLocation } from "../../components/onboarding/OnboardingLocation";
@@ -381,7 +382,7 @@ export function NotificationSettingsScreen({
   navigation: Nav;
 }) {
   const { profile, demoMode, accountType } = useAuth();
-  const { data, state, refresh } = useLiveQuery(
+  const { data, state, refresh, patch } = useLiveQuery(
     "notification-preferences",
     notificationPreferences,
   );
@@ -392,26 +393,40 @@ export function NotificationSettingsScreen({
     onboardingPreferences(null),
   );
   const [pickLabel, setPickLabel] = useState("");
-  const change = async (work: () => Promise<void>) => {
+  const change = async (
+    work: () => Promise<void>,
+    show?: (current: NotificationPreferences) => NotificationPreferences,
+  ) => {
     if (busy || !profile) return;
     setBusy(true);
     setError("");
+    // Flip the switch now; the saved settings reload quietly afterwards.
+    if (show) patch(show);
     try {
       await work();
-      await refresh();
+      // Changes with nothing to show early still wait for the saved state.
+      if (!show) await refresh();
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
+      // Also puts a switch back if saving failed.
+      if (show) void refresh(true);
     }
   };
   const toggle = (enabled: boolean) =>
-    change(async () => {
-      if (enabled && !demoMode) await enablePushNotifications(profile!.id);
-      await setPushEnabled(enabled);
-    });
+    change(
+      async () => {
+        if (enabled && !demoMode) await enablePushNotifications(profile!.id);
+        await setPushEnabled(enabled);
+      },
+      (current) => ({ ...current, pushEnabled: enabled }),
+    );
   const toggleCategory = (key: NotificationCategory, enabled: boolean) =>
-    change(() => setNotificationCategory(key, enabled));
+    change(
+      () => setNotificationCategory(key, enabled),
+      (current) => ({ ...current, [key]: enabled }),
+    );
   const switches = switchesFor(
     accountType === "business" ? "business" : "personal",
   );

@@ -97,7 +97,9 @@ export function AuthPresentation(p: Props) {
         }
         subtitle={
           code
-            ? `We sent a 6-digit code to ${p.sentTo}.`
+            ? p.pendingAction === "send"
+              ? `Sending a 6-digit code to ${p.sentTo}…`
+              : `We sent a 6-digit code to ${p.sentTo}.`
             : p.reviewerMode
               ? p.email
               : p.business
@@ -186,7 +188,8 @@ export function AuthPresentation(p: Props) {
             placeholder="6-digit code"
             value={p.code}
             onChangeText={(v) => p.setCode(normalizeEmailCode(v))}
-            editable={!p.busy}
+            // Typing is fine while the email is still on its way.
+            editable={!p.busy || p.pendingAction === "send"}
             maxLength={16}
             keyboardType="number-pad"
             autoComplete="one-time-code"

@@ -103,9 +103,12 @@ export function BusinessProfileScreen({
     if (!profile || isDemoMode()) return;
     try {
       setVerificationError("");
-      const latest = await getVerificationState(profile.id);
+      // Independent requests: fetch together rather than one after another.
+      const [latest, location] = await Promise.all([
+        getVerificationState(profile.id),
+        getMyBusinessVenue(),
+      ]);
       setVerif(latest);
-      const location = await getMyBusinessVenue();
       setVenueState(location);
       if (!venueInitialized.current && location.submission)
         setVenueDraft(location.submission);
