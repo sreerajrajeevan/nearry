@@ -33,10 +33,15 @@ import {
   reportError,
   wrapMonitoring,
 } from "./src/services/monitoring";
+import {
+  initSessionReplay,
+  trackReplayScreen,
+} from "./src/services/sessionReplay";
 
 // Before anything renders, so start-up crashes are caught too.
 initMonitoring();
 configureDiagnostics(reportError);
+initSessionReplay();
 
 // Hold the native brand artwork until React has laid out its matching launch frame.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -88,9 +93,14 @@ function AppShell({ resourcesReady }: { resourcesReady: boolean }) {
             <NavigationContainer
               theme={navTheme}
               ref={navigationRef}
-              onStateChange={() =>
-                trackScreen(navigationRef.getCurrentRoute()?.name)
+              onReady={() =>
+                trackReplayScreen(navigationRef.getCurrentRoute()?.name)
               }
+              onStateChange={() => {
+                const name = navigationRef.getCurrentRoute()?.name;
+                trackScreen(name);
+                trackReplayScreen(name);
+              }}
             >
               <RootNavigator />
             </NavigationContainer>

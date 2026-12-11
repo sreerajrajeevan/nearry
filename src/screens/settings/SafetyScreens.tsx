@@ -417,8 +417,9 @@ export function NotificationSettingsScreen({
   const toggle = (enabled: boolean) =>
     change(
       async () => {
+        // Turning on already saves the setting.
         if (enabled && !demoMode) await enablePushNotifications(profile!.id);
-        await setPushEnabled(enabled);
+        else await setPushEnabled(enabled);
       },
       (current) => ({ ...current, pushEnabled: enabled }),
     );
