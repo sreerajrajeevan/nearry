@@ -501,6 +501,7 @@ export function toConversation(row: Record<string, unknown>): Conversation {
 }
 
 export type DbMessage = {
+  client_key?: string | null;
   id: string;
   conversation_id: string;
   sender_id: string;
@@ -510,6 +511,7 @@ export type DbMessage = {
 };
 
 export type ChatMessage = {
+  clientKey?: string;
   id: string;
   conversationId: string;
   senderId: string;
@@ -522,6 +524,7 @@ export type ChatMessage = {
 export function toChatMessage(row: DbMessage, myId: string): ChatMessage {
   return {
     id: row.id,
+    clientKey: row.client_key ?? undefined,
     conversationId: row.conversation_id,
     senderId: row.sender_id,
     senderName: row.sender?.display_name ?? "Someone",
