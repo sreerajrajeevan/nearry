@@ -118,3 +118,34 @@ test("tapping 'use my location' may still ask once to turn on accuracy", async (
   assert.equal(await location.getCurrentPosition(), null);
   assert.equal(fixture.calls.filter((c) => c.name === "dialog").length, 1);
 });
+
+test("'use my location' answers at once from a recent position", async () => {
+  const fixture: Fixture = {
+    calls: [],
+    settingsSatisfied: true,
+    lastKnown: { coords: { latitude: 11.87, longitude: 75.37 } },
+  };
+  const location = await loadLocation(fixture);
+  assert.deepEqual(await location.getCurrentPosition(), {
+    latitude: 11.87,
+    longitude: 75.37,
+  });
+  // No wait for a fresh fix when the phone already knows where it is.
+  assert.equal(fixture.calls.filter((c) => c.name === "current").length, 0);
+  const lastKnown = fixture.calls.find((c) => c.name === "lastKnown");
+  assert.ok(lastKnown.options.maxAge <= 5 * 60_000);
+  assert.ok(lastKnown.options.requiredAccuracy <= 500);
+});
+
+test("'use my location' gets a fresh fix when there is no recent one", async () => {
+  const fixture: Fixture = {
+    calls: [],
+    settingsSatisfied: true,
+    lastKnown: null,
+  };
+  const location = await loadLocation(fixture);
+  assert.deepEqual(await location.getCurrentPosition(), {
+    latitude: 12.9,
+    longitude: 77.6,
+  });
+});

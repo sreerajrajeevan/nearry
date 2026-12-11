@@ -184,8 +184,11 @@ export async function enablePushNotifications(userId: string): Promise<void> {
     throw new Error(
       "Notifications are disabled. Enable them in system settings.",
     );
-  await registerPushToken(userId, true);
   await setPushEnabled(true);
+  // Getting a push token from Expo and registering it can take seconds, so it
+  // finishes in the background; a failure is retried the next time the app
+  // opens or returns to the foreground.
+  void registerPushToken(userId, true).catch(() => {});
 }
 export async function unregisterPushToken(): Promise<void> {
   ++registrationVersion;

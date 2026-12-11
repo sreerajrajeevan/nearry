@@ -21,6 +21,20 @@ export async function getCurrentPosition(): Promise<LatLng | null> {
   try {
     const granted = await requestLocationPermission();
     if (!granted) return null;
+    // A fix from the last few minutes is instant and plenty for "near me";
+    // waiting for a fresh one can take several seconds.
+    const recent = await withDeadline(
+      Location.getLastKnownPositionAsync({
+        maxAge: 5 * 60_000,
+        requiredAccuracy: 500,
+      }),
+      1_500,
+    ).catch(() => null);
+    if (recent)
+      return {
+        latitude: recent.coords.latitude,
+        longitude: recent.coords.longitude,
+      };
     const pos = await withDeadline(
       Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
