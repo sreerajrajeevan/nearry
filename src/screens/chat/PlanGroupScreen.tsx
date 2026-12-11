@@ -126,14 +126,22 @@ export function PlanGroupScreen({ route, navigation }: Props) {
     if (currentRoom.current !== roomKey) return;
     const ticket = ++generation.current;
     try {
-      const next = await getPlanGroup(address, myId);
       const pageSize = refreshWindow(messagesRef.current.length);
-      const page = await listPlanGroupMessages(
-        next.id,
-        myId,
-        undefined,
-        pageSize,
-      );
+      // After the first load the group id is known, so the group and its
+      // newest messages are fetched together instead of one after another.
+      const knownId = leaveTarget.current?.id;
+      const [next, early] = await Promise.all([
+        getPlanGroup(address, myId),
+        knownId
+          ? listPlanGroupMessages(knownId, myId, undefined, pageSize).catch(
+              () => null,
+            )
+          : null,
+      ]);
+      const page =
+        early && next.id === knownId
+          ? early
+          : await listPlanGroupMessages(next.id, myId, undefined, pageSize);
       // The newest window is authoritative; older pages already loaded with
       // "Load earlier" stay on screen.
       const merged = mergeRefreshed(messagesRef.current, page, pageSize);

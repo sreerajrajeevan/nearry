@@ -74,8 +74,13 @@ export function useLiveQuery<T>(
       };
     }, [key, refresh]),
   );
+  /** Show a change right away, before the server confirms it. */
+  const patch = useCallback((change: (current: T) => T) => {
+    setData((current) => (current === undefined ? current : change(current)));
+  }, []);
   const same = lastKey.current === key;
   return {
+    patch,
     data: same ? data : undefined,
     state: same ? state : ("loading" as const),
     error: same ? error : "",
