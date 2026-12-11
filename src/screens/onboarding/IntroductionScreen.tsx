@@ -6,11 +6,11 @@ import { RootStackParamList } from "../../navigation/types";
 import {
   OnboardingLayout,
   OnboardingButton,
-  OnboardingHero,
   OnboardingLink,
   ob,
   onboardingColors as c,
 } from "../../components/onboarding/OnboardingKit";
+import { IntroScene } from "../../components/onboarding/IntroScene";
 export function IntroductionScreen({
   navigation,
   route,
@@ -85,17 +85,7 @@ export function IntroductionScreen({
         </>
       }
     >
-      <OnboardingHero
-        kind={
-          step === 0
-            ? business
-              ? "business"
-              : "play"
-            : step === 1
-              ? "join"
-              : "offers"
-        }
-      />
+      <IntroScene role={business ? "business" : "personal"} step={step} />
       <View
         style={styles.dots}
         accessibilityLabel={`Introduction ${step + 1} of 3`}
