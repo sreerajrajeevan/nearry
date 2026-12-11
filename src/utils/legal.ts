@@ -1,7 +1,8 @@
 export type LegalPage = "privacy" | "terms" | "child-safety";
 export const POLICY_VERSION = "2026-10-19";
 export function legalUpdated(page: LegalPage): string {
-  return page === "terms" ? "19 October 2026" : "24 November 2026";
+  if (page === "terms") return "19 October 2026";
+  return page === "privacy" ? "10 December 2026" : "24 November 2026";
 }
 export function legalTitle(page: LegalPage): string {
   return page === "privacy"
@@ -116,8 +117,12 @@ export function legalSections(
       body: "When the app crashes or hits an unexpected error, it sends a crash report to Sentry when crash reporting is configured in that build so we can fix it: the error and where in the app it happened, the app version, device model and operating system, and the screens visited just before. Reports do not include your name, email, account ID, messages, typed text, location or photos, and anything resembling an email address, phone number or coordinates is removed on your phone before sending. Reports are kept for up to 90 days.",
     },
     {
+      title: "Usage recordings",
+      body: "When usage analytics is configured in the installed build, Microsoft Clarity records how the app is used so we can find screens where people get stuck: taps, scrolls, the screens visited and how they were laid out, with the app version, device model, operating system and approximate region. Typed text and images are masked, and recording is paused on sign-in, chats and messages, selfie and business verification, profile editing, reports, blocking and account deletion. Clarity does not receive your name, email or account ID, and recordings are not used for advertising. Microsoft keeps recordings for about 30 days unless we save one to investigate a problem. Microsoft's privacy statement is at https://privacy.microsoft.com/privacystatement.",
+    },
+    {
       title: "Service providers",
-      body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google is used when you choose Google sign-in. Sentry receives crash reports when reporting is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
+      body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google is used when you choose Google sign-in. Sentry receives crash reports when reporting is configured in the installed build. Microsoft Clarity receives usage recordings when usage analytics is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
     },
     {
       title: "Retention and account deletion",
