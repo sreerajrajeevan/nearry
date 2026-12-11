@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -56,6 +55,7 @@ type Message = {
   body: string;
   createdAt: string;
   mine: boolean;
+  delivery?: "sending" | "failed";
 };
 
 /**
@@ -67,11 +67,13 @@ export function MessageRow({
   group,
   onLongPress,
   hint,
+  onRetry,
 }: {
   item: Extract<TimelineItem<Message>, { type: "message" }>;
   group: boolean;
   onLongPress?: () => void;
   hint?: string;
+  onRetry?: () => void;
 }) {
   const { message: m, firstInRun, lastInRun, emojiOnly } = item;
   const showSender = group && !m.mine;
@@ -128,10 +130,36 @@ export function MessageRow({
             {m.body}
           </LinkedText>
         )}
-        {lastInRun && (
-          <Text style={[styles.time, emojiOnly && styles.timeEmoji]}>
-            {time}
-          </Text>
+        {(lastInRun || m.delivery) && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              alignSelf: "flex-end",
+              gap: 5,
+            }}
+          >
+            <Text style={[styles.time, emojiOnly && styles.timeEmoji]}>
+              {time}
+            </Text>
+            {m.delivery === "sending" && (
+              <View accessible accessibilityLabel="Sending message">
+                <Icon name="clock" size={12} color={colors.textDim} />
+              </View>
+            )}
+            {m.delivery === "failed" && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Message not sent. Tap to retry"
+                onPress={onRetry}
+                style={{ minHeight: 32, justifyContent: "center" }}
+              >
+                <Text style={{ color: colors.red, fontSize: 12 }}>
+                  Not sent · Retry
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
         )}
       </Pressable>
     </View>
@@ -196,7 +224,6 @@ export function ChatComposer({
   value,
   onChangeText,
   onSend,
-  sending,
   disabled,
   placeholder,
   label,
@@ -208,14 +235,13 @@ export function ChatComposer({
   value: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
-  sending: boolean;
   disabled?: boolean;
   placeholder: string;
   label: string;
   sendLabel: string;
   bottomInset: number;
 }) {
-  const ready = !!value.trim() && !sending && !disabled;
+  const ready = !!value.trim() && !disabled;
   return (
     <View style={[styles.composer, { paddingBottom: bottomInset }]}>
       <TextInput
@@ -234,20 +260,16 @@ export function ChatComposer({
       <TouchableOpacity
         accessibilityRole="button"
         accessibilityLabel={sendLabel}
-        accessibilityState={{ disabled: !ready, busy: sending }}
+        accessibilityState={{ disabled: !ready }}
         disabled={!ready}
         onPress={onSend}
         style={[styles.send, ready ? styles.sendReady : styles.sendIdle]}
       >
-        {sending ? (
-          <ActivityIndicator color={colors.onAmber} />
-        ) : (
-          <Icon
-            name="arrow-up"
-            size={22}
-            color={ready ? colors.onAmber : colors.textDim}
-          />
-        )}
+        <Icon
+          name="arrow-up"
+          size={22}
+          color={ready ? colors.onAmber : colors.textDim}
+        />
       </TouchableOpacity>
     </View>
   );

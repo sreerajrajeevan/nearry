@@ -30,6 +30,7 @@ export type PlanGroup = {
   unreadCount?: number;
 };
 export type PlanGroupMessage = {
+  clientKey?: string;
   id: string;
   seq: number;
   senderId: string;
@@ -43,6 +44,7 @@ const names = new Map<string, string>(),
   read = new Map<string, number>();
 const message = (row: any, userId: string): PlanGroupMessage => ({
   id: row.id,
+  clientKey: row.client_key ?? undefined,
   seq: Number(row.seq),
   senderId: row.sender_id,
   senderName: row.sender?.display_name ?? row.sender_name ?? "Member",

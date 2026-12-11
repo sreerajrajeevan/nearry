@@ -1,3 +1,5 @@
+import { unconfirmedMessages } from "../../utils/chatOutbox";
+import { useChatOutbox } from "../../hooks/useChatOutbox";
 import { LoadingState } from "../../components/LoadingState";
 import { ConversationActions } from "../../components/ConversationActions";
 import {
@@ -32,7 +34,6 @@ import {
   markConversationRead,
   subscribeToConversation,
 } from "../../services/chat";
-import * as Crypto from "expo-crypto";
 import { Cursor } from "../../utils/pagination";
 import { setActiveChat } from "../../services/activeChat";
 import { mergeMessages } from "../../utils/chatMessages";
@@ -71,15 +72,11 @@ export function ConversationScreen({ route, navigation }: Props) {
     messagesRef = useRef<ChatMessage[]>([]),
     olderLock = useRef(false);
   messagesRef.current = messages;
-  const retry = useRef<{ room: string; body: string; key: string } | null>(
-    null,
-  );
   const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
-  const [sending, setSending] = useState(false);
-  const sendingLock = useRef<string | null>(null);
   const inputRef = useRef<TextInput | null>(null);
-  const [sendError, setSendError] = useState("");
   const [actionsOpen, setActionsOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const [keyboardOpen, setKeyboardOpen] = useState(Keyboard.isVisible());
@@ -146,9 +143,7 @@ export function ConversationScreen({ route, navigation }: Props) {
       setOlderCursor(null);
       setOlderError("");
       const stopActive = setActiveChat(conversationId);
-      setSending(false);
       setPeer(null);
-      setSendError("");
       setActionsOpen(false);
       stickToBottom.current = true;
       setMessages([]);
@@ -174,67 +169,28 @@ export function ConversationScreen({ route, navigation }: Props) {
     }, [conversationId, load]),
   );
 
-  const onSend = async () => {
-    const sentDraft = draft;
-    const text = sentDraft.trim();
-    if (!text || sendingLock.current === room.current || !peer?.canMessage)
-      return;
-    const sendingRoom = `${conversationId}:${myId}`;
-    const sendingVisit = visit.current;
-    sendingLock.current = sendingRoom;
-    setSendError("");
-    setSending(true);
-    try {
-      if (retry.current?.room !== sendingRoom || retry.current.body !== text)
-        retry.current = {
-          room: sendingRoom,
-          body: text,
-          key: Crypto.randomUUID(),
-        };
-      const msg = await sendMessage(
-        conversationId,
-        myId,
-        text,
-        retry.current.key,
-      );
-      if (
-        room.current !== sendingRoom ||
-        visit.current !== sendingVisit ||
-        !focused.current
-      )
-        return;
-      retry.current = null;
-      ++generation.current; // Discard a reload started before this send committed.
-      // Keep anything typed while the send was in flight.
-      setDraft((current) => (current === sentDraft ? "" : current));
-      stickToBottom.current = true;
-      if (focused.current && isForeground()) {
-        setMessages((prev) => mergeMessages(prev, [msg]));
-        setState("ready");
+  const outbox = useChatOutbox(`${conversationId}:${myId}`);
+  const deliver = (id: string) => {
+    if (!peer?.canMessage) return;
+    const target = room.current;
+    const targetVisit = visit.current;
+    void outbox.deliver(id, async (body, key) => {
+      const msg = await sendMessage(conversationId, myId, body, key);
+      if (room.current !== target || visit.current !== targetVisit) return;
+      ++generation.current;
+      setMessages((prev) => mergeMessages(prev, [msg]));
+      if (focused.current)
         void markConversationRead(conversationId, msg.id).catch(() => {});
-      }
-      listRef.current?.scrollToEnd({ animated: true });
-    } catch (e) {
-      if (
-        room.current === sendingRoom &&
-        visit.current === sendingVisit &&
-        focused.current
-      )
-        setSendError(
-          e instanceof Error ? e.message : "Could not send. Please try again.",
-        );
-    } finally {
-      if (sendingLock.current === sendingRoom) sendingLock.current = null;
-      if (
-        room.current === sendingRoom &&
-        visit.current === sendingVisit &&
-        focused.current
-      ) {
-        setSending(false);
-        if (Platform.OS === "web" || Keyboard.isVisible())
-          inputRef.current?.focus();
-      }
-    }
+    });
+  };
+  const onSend = () => {
+    if (!peer?.canMessage) return;
+    const id = outbox.enqueue(draftRef.current);
+    if (!id) return;
+    draftRef.current = "";
+    setDraft("");
+    stickToBottom.current = true;
+    deliver(id);
   };
 
   const loadOlder = async () => {
@@ -274,13 +230,17 @@ export function ConversationScreen({ route, navigation }: Props) {
       viewableItems,
     }: {
       viewableItems: Array<{
-        item: TimelineItem<ChatMessage>;
+        item: TimelineItem<ChatMessage & { delivery?: "sending" | "failed" }>;
         isViewable: boolean;
       }>;
     }) => {
       const last = viewableItems
         .filter((i) => i.isViewable)
-        .flatMap((i) => (i.item.type === "message" ? [i.item.message] : []))
+        .flatMap((i) =>
+          i.item.type === "message" && !i.item.message.delivery
+            ? [i.item.message]
+            : [],
+        )
         .at(-1);
       if (last && focused.current && isForeground())
         void markConversationRead(last.conversationId, last.id).catch(() => {});
@@ -369,10 +329,23 @@ export function ConversationScreen({ route, navigation }: Props) {
                 if (stickToBottom.current)
                   listRef.current?.scrollToEnd({ animated: false });
               }}
-              data={buildTimeline(messages, [], {
-                now: new Date(),
-                myId,
-              })}
+              data={buildTimeline(
+                [
+                  ...messages,
+                  ...unconfirmedMessages(outbox.pending, messages).map((m) => ({
+                    ...m,
+                    conversationId,
+                    senderId: myId,
+                    senderName: "You",
+                    mine: true,
+                  })),
+                ],
+                [],
+                {
+                  now: new Date(),
+                  myId,
+                },
+              )}
               maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
               onViewableItemsChanged={visibleRead}
               viewabilityConfig={{
@@ -406,6 +379,7 @@ export function ConversationScreen({ route, navigation }: Props) {
                   <MessageRow
                     item={item}
                     group={false}
+                    onRetry={() => deliver(item.message.id)}
                     hint={
                       item.message.mine ? undefined : "Hold to report message"
                     }
@@ -446,21 +420,12 @@ export function ConversationScreen({ route, navigation }: Props) {
             />
           )}
         </View>
-        {!!sendError && (
-          <Text
-            accessibilityRole="alert"
-            numberOfLines={3}
-            style={styles.sendError}
-          >
-            {sendError} Your message is still here; tap Send to retry.
-          </Text>
-        )}
+
         <ChatComposer
           inputRef={inputRef}
           value={draft}
           onChangeText={setDraft}
           onSend={onSend}
-          sending={sending}
           disabled={!peer?.canMessage}
           placeholder="Write a message…"
           label="Message"

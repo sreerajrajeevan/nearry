@@ -1,3 +1,5 @@
+import { unconfirmedMessages } from "../../utils/chatOutbox";
+import { useChatOutbox } from "../../hooks/useChatOutbox";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
@@ -73,9 +75,9 @@ export function PlanGroupScreen({ route, navigation }: Props) {
     [events, setEvents] = useState<MembershipEvent[]>([]);
   const [state, setState] = useState<"loading" | "error" | "ready">("loading"),
     [error, setError] = useState("");
-  const [draft, setDraft] = useState(""),
-    [sending, setSending] = useState(false),
-    [sendError, setSendError] = useState("");
+  const [draft, setDraft] = useState("");
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [details, setDetails] = useState(false),
     [name, setName] = useState(""),
     [working, setWorking] = useState(false),
@@ -84,10 +86,7 @@ export function PlanGroupScreen({ route, navigation }: Props) {
   const leaveTarget = useRef<{ id: string; hostId: string } | null>(null);
   const focused = useRef(false),
     generation = useRef(0),
-    visit = useRef(0),
-    currentRoom = useRef(roomKey),
-    lock = useRef<string | null>(null),
-    nonce = useRef<{ body: string; key: string } | null>(null);
+    currentRoom = useRef(roomKey);
   currentRoom.current = roomKey;
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
@@ -102,10 +101,8 @@ export function PlanGroupScreen({ route, navigation }: Props) {
     setMessages([]);
     setEvents([]);
     setDraft("");
-    setSendError("");
     setDetails(false);
     setState("loading");
-    nonce.current = null;
     leaveTarget.current = null;
   }, [roomKey]);
   useEffect(() => {
@@ -190,8 +187,6 @@ export function PlanGroupScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
-      setSending(lock.current === roomKey);
-      visit.current++;
       setNow(Date.now());
       void load();
       const app = AppState.addEventListener("change", (state) => {
@@ -209,7 +204,6 @@ export function PlanGroupScreen({ route, navigation }: Props) {
       return () => {
         focused.current = false;
         generation.current++;
-        visit.current++;
         app.remove();
         clearInterval(timer);
       };
@@ -230,48 +224,30 @@ export function PlanGroupScreen({ route, navigation }: Props) {
       };
     }, [group?.id, load]),
   );
-  const send = async () => {
-    const body = draft.trim();
-    if (!group || group.cancelled || !body || lock.current === roomKey) return;
-    if (nonce.current?.body !== body)
-      nonce.current = {
-        body,
-        key: `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`,
-      };
-    const key = nonce.current.key,
-      room = roomKey,
-      v = visit.current;
-    lock.current = room;
-    setSending(true);
-    setSendError("");
-    try {
+  const outbox = useChatOutbox(roomKey);
+  const deliver = (id: string) => {
+    if (!group || group.cancelled) return;
+    const room = roomKey;
+    void outbox.deliver(id, async (body, key) => {
       const message = await sendPlanGroupMessage(group.id, myId, body, key);
-      if (
-        !focused.current ||
-        currentRoom.current !== room ||
-        visit.current !== v
-      )
-        return;
+      if (currentRoom.current !== room) return;
+      ++generation.current;
       setMessages((current) =>
         current.some((m) => m.id === message.id)
           ? current
           : [...current, message].sort((a, b) => a.seq - b.seq),
       );
-      setDraft((current) => (current.trim() === body ? "" : current));
-      nonce.current = null;
-      stick.current = true;
-      void load();
-    } catch (e) {
-      if (
-        focused.current &&
-        currentRoom.current === room &&
-        visit.current === v
-      )
-        setSendError(e instanceof Error ? e.message : "Could not send.");
-    } finally {
-      if (lock.current === room) lock.current = null;
-      if (focused.current && currentRoom.current === room) setSending(false);
-    }
+      if (focused.current) void load();
+    });
+  };
+  const send = () => {
+    if (!group || group.cancelled) return;
+    const id = outbox.enqueue(draftRef.current);
+    if (!id) return;
+    draftRef.current = "";
+    setDraft("");
+    stick.current = true;
+    deliver(id);
   };
   const leave = () => {
     const target = group ?? leaveTarget.current;
@@ -353,7 +329,17 @@ export function PlanGroupScreen({ route, navigation }: Props) {
     }
   };
   const reminder = group ? planChatReminder(group, group.planTitle, now) : null;
-  const timeline = buildTimeline(messages, events, {
+  const displayed = [
+    ...messages,
+    ...unconfirmedMessages(outbox.pending, messages).map((m) => ({
+      ...m,
+      senderId: myId,
+      senderName: profile?.displayName ?? "You",
+      mine: true,
+      seq: Number.MAX_SAFE_INTEGER,
+    })),
+  ];
+  const timeline = buildTimeline(displayed, events, {
     now: new Date(now),
     myId,
   });
@@ -504,6 +490,7 @@ export function PlanGroupScreen({ route, navigation }: Props) {
                   <MessageRow
                     item={item}
                     group
+                    onRetry={() => deliver(item.message.id)}
                     hint={
                       item.message.mine
                         ? undefined
@@ -527,18 +514,13 @@ export function PlanGroupScreen({ route, navigation }: Props) {
             />
           )}
         </View>
-        {!!sendError && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {sendError} Your message is still here; tap Send to retry.
-          </Text>
-        )}
+
         {/* No message box while the group can't be opened. */}
         {state !== "error" && (
           <ChatComposer
             value={draft}
             onChangeText={setDraft}
             onSend={() => void send()}
-            sending={sending}
             disabled={!group || group.cancelled}
             placeholder="Message your group…"
             label="Group message"
