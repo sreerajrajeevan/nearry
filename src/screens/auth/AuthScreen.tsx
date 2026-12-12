@@ -10,6 +10,7 @@ import {
   reviewerLoginEnabled,
 } from "../../utils/authAvailability";
 import { AuthPresentation } from "./AuthPresentation";
+import { appleSignInAvailable } from "../../services/appleAuth";
 import React, { useEffect, useState, useRef } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -34,7 +35,15 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
   const isLogin = mode === "login";
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { sendOtp, verifyOtp, signInGoogle, loading } = useAuth();
+  const { sendOtp, verifyOtp, signInGoogle, signInApple, loading } = useAuth();
+  const [appleReady, setAppleReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void appleSignInAvailable().then((ok) => live && setAppleReady(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
@@ -44,11 +53,11 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<
-    "send" | "verify" | "google" | "reviewer" | null
+    "send" | "verify" | "google" | "apple" | "reviewer" | null
   >(null);
-  const [errorFor, setErrorFor] = useState<"email" | "google" | "reviewer">(
-    "email",
-  );
+  const [errorFor, setErrorFor] = useState<
+    "email" | "google" | "apple" | "reviewer"
+  >("email");
   const actionLock = useRef(false);
   const version = useRef(0);
   const cooldowns = useRef(emailCodeCooldowns);
@@ -164,6 +173,26 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
     }
   };
 
+  const apple = async () => {
+    if (busy || actionLock.current) return;
+    setErrorFor("apple");
+    setError(null);
+    const run = version.current;
+    actionLock.current = true;
+    setPendingAction("apple");
+    try {
+      await signInApple(accountType);
+    } catch (e) {
+      // Closing Apple's sheet is a choice, not an error.
+      const cancelled =
+        e instanceof Error && e.message === "Apple sign-in was cancelled.";
+      if (run === version.current && !cancelled) fail(e);
+    } finally {
+      actionLock.current = false;
+      if (run === version.current) setPendingAction(null);
+    }
+  };
+
   const reviewer = async () => {
     if (busy || actionLock.current || !reviewerLoginEnabled) return;
     const run = version.current;
@@ -213,6 +242,7 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
       sendCode={sendCode}
       confirmCode={confirmCode}
       google={google}
+      apple={appleReady ? apple : undefined}
       changeEmail={() => {
         setReviewerMode(false);
         setPassword("");
