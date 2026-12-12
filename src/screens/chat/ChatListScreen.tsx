@@ -246,6 +246,7 @@ export function ChatListScreen({ navigation }: Props) {
       isBusiness: c.otherIsBusiness,
       businessName: c.otherBusinessName,
       booking: !!c.bookingId,
+      ticket: !!c.ticketId,
       contextTitle: c.contextTitle,
     });
     // Business rows: "Renil · Sip More, Pay Less!"; others: what it's about.

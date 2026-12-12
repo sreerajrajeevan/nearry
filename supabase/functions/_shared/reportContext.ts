@@ -282,6 +282,32 @@ async function content(
       images: image ? [image] : [],
     };
   }
+  if (kind === "ticket") {
+    const t = checked<any>(
+      await db
+        .from("ticket_listings")
+        .select(
+          "id,kind,title,venue_name,starts_at,quantity,remaining,price_cents,note,status,created_at",
+        )
+        .eq("id", id)
+        .maybeSingle(),
+    );
+    if (!t) return null;
+    return {
+      title: `Spare tickets: ${t.title}`,
+      body: t.note,
+      fields: [
+        ["Type", t.kind],
+        ["Where", t.venue_name],
+        ["Show", t.starts_at],
+        ["Tickets", `${t.remaining} of ${t.quantity} left`],
+        ["Price", t.price_cents ? `₹${t.price_cents / 100} each` : "Free"],
+        ["Status", t.status],
+        ["Created", t.created_at],
+      ],
+      images: [],
+    };
+  }
   if (kind === "venue") {
     const v = checked<any>(
       await db
@@ -332,7 +358,7 @@ async function content(
     const c = checked<any>(
       await db
         .from("conversations")
-        .select("id,post_id,booking_id,created_at")
+        .select("id,post_id,booking_id,ticket_id,created_at")
         .eq("id", id)
         .maybeSingle(),
     );
@@ -346,7 +372,11 @@ async function content(
         .limit(CONVERSATION_WINDOW),
     );
     return {
-      title: c.booking_id ? "Booking chat" : "Plan chat (private)",
+      title: c.booking_id
+        ? "Booking chat"
+        : c.ticket_id
+          ? "Spare tickets chat (private)"
+          : "Plan chat (private)",
       fields: [["Started", c.created_at]],
       images: [],
       messages: await thread(db, (latest ?? []).reverse()),

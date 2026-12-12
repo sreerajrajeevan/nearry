@@ -1,4 +1,5 @@
 import { unconfirmedMessages } from "../../utils/chatOutbox";
+import { PAY_AFTER_TICKET } from "../../utils/tickets";
 import { useChatOutbox } from "../../hooks/useChatOutbox";
 import { LoadingState } from "../../components/LoadingState";
 import { ConversationActions } from "../../components/ConversationActions";
@@ -254,6 +255,7 @@ export function ConversationScreen({ route, navigation }: Props) {
         isBusiness: peer.isBusiness,
         businessName: peer.businessName,
         booking: peer.kind === "booking",
+        ticket: peer.kind === "ticket",
         contextTitle: peer.contextTitle,
       })
     : {
@@ -305,6 +307,23 @@ export function ConversationScreen({ route, navigation }: Props) {
             Messaging is unavailable because an account is blocked or inactive.
             Manage your blocks in Safety & privacy.
           </Text>
+        )}
+        {peer?.kind === "ticket" && peer.canMessage && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={`${PAY_AFTER_TICKET} Open the tickets`}
+            disabled={!peer.ticketId}
+            onPress={() =>
+              peer.ticketId &&
+              (navigation as any).navigate("TicketDetails", {
+                ticketId: peer.ticketId,
+              })
+            }
+            style={styles.ticketTip}
+          >
+            <Icon name="shield" size={15} color="#78350F" />
+            <Text style={styles.ticketTipText}>{PAY_AFTER_TICKET}</Text>
+          </TouchableOpacity>
         )}
         <View style={styles.transcript}>
           {state === "loading" ? (
@@ -459,6 +478,15 @@ export function ConversationScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  ticketTip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF3C7",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  ticketTipText: { flex: 1, fontSize: 13, color: "#78350F" },
   flex: { flex: 1, minHeight: 0, backgroundColor: colors.surface },
   listView: { flex: 1, minHeight: 0 },
   heading: {

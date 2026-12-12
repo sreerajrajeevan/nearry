@@ -6,6 +6,7 @@ import {
   type RouteProp,
 } from "@react-navigation/native";
 import { PostEditor } from "./PostEditor";
+import { PostTicketsPrompt } from "../../components/SpareTickets";
 import { ProfileRequired } from "../../components/ProfileRequired";
 import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
@@ -55,6 +56,9 @@ export function CreatePostScreen() {
       key={params?.venueId ?? "new"}
       initialVenueId={params?.venueId}
       initialUrgent={!!params?.urgent}
+      header={
+        <PostTicketsPrompt onPress={() => navigation.navigate("PostTickets")} />
+      }
       onSaved={(id) => navigation.navigate("PostDetails", { postId: id })}
     />
   );

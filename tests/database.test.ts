@@ -7896,3 +7896,244 @@ test("content filter: offensive words are refused everywhere, ordinary words sti
     asUser(b, (tx) => tx.query("insert into blocked_terms(term) values('x')")),
   );
 });
+
+async function ticketListing(owner = host, quantity = 3, price = 0) {
+  return asUser(
+    owner,
+    async (tx) =>
+      (
+        await tx.query("select create_ticket_listing($1::jsonb) id", [
+          JSON.stringify({
+            kind: "movie",
+            title: "Night show",
+            venue_name: "PVR Lulu",
+            lat: 10.027,
+            lng: 76.308,
+            starts_at: new Date(Date.now() + 6 * 3600_000).toISOString(),
+            quantity,
+            price_cents: price,
+            at_or_below_cost: price > 0,
+            note: "Row H",
+          }),
+        ])
+      ).rows[0].id,
+  );
+}
+const askTickets = (who: string, listing: string, count: number) =>
+  asUser(
+    who,
+    async (tx) =>
+      (
+        await tx.query("select request_tickets($1,$2,'Can collect') id", [
+          listing,
+          count,
+        ])
+      ).rows[0].id,
+  );
+const decideTickets = (who: string, request: string, approve: boolean) =>
+  asUser(who, (tx) =>
+    tx.query("select decide_ticket_request($1,$2)", [request, approve]),
+  );
+
+test("spare tickets: post, request, approve until gone, chat, withdraw", async () => {
+  const listing = await ticketListing(host, 3, 18000);
+  const nearby = await asUser(
+    b,
+    async (tx) =>
+      (await tx.query("select list_nearby_tickets(10.03,76.31) j")).rows[0].j,
+  );
+  const shown = nearby.find((t: any) => t.id === listing);
+  assert.equal(shown.remaining, 3);
+  assert.equal(shown.price_cents, 18000);
+  assert.ok(shown.distance_km < 1);
+  const far = await asUser(
+    b,
+    async (tx) =>
+      (await tx.query("select list_nearby_tickets(12.97,77.59) j")).rows[0].j,
+  );
+  assert.ok(!far.some((t: any) => t.id === listing));
+
+  const fromB = await askTickets(b, listing, 2);
+  const fromC = await askTickets(c, listing, 2);
+  const ownerNote = await db.query(
+    "select title,body from notifications where user_id=$1 and kind='ticket_request' and ref_id=$2 order by created_at",
+    [host, listing],
+  );
+  assert.equal(ownerNote.rows.length, 2);
+  assert.match(ownerNote.rows[0].body, /wants 2 tickets for "Night show"/);
+  await assert.rejects(askTickets(b, listing, 1), /already asked/);
+
+  // Only the owner decides; chat waits for approval.
+  await assert.rejects(decideTickets(b, fromC, true), /Request not found/);
+  await assert.rejects(
+    asUser(b, (tx) => tx.query("select open_ticket_chat($1)", [fromB])),
+    /chat not allowed/,
+  );
+  await decideTickets(host, fromB, true);
+  await assert.rejects(decideTickets(host, fromC, true), /Only 1 ticket left/);
+  const approved = await db.query(
+    "select body from notifications where user_id=$1 and kind='ticket_approved'",
+    [b],
+  );
+  assert.match(approved.rows[0].body, /Pay only after you receive the ticket/);
+
+  const chat = await asUser(
+    b,
+    async (tx) =>
+      (await tx.query("select open_ticket_chat($1) id", [fromB])).rows[0].id,
+  );
+  const again = await asUser(
+    host,
+    async (tx) =>
+      (await tx.query("select open_ticket_chat($1) id", [fromB])).rows[0].id,
+  );
+  assert.equal(chat, again);
+  await asUser(b, (tx) =>
+    tx.query(
+      "insert into messages(conversation_id,sender_id,body) values($1,$2,'Sending UPI now')",
+      [chat, b],
+    ),
+  );
+  const safety = await asUser(
+    host,
+    async (tx) =>
+      (await tx.query("select conversation_safety($1) s", [chat])).rows[0].s,
+  );
+  assert.equal(safety.kind, "ticket");
+  assert.equal(safety.contextTitle, "Night show");
+  const list = await asUser(
+    host,
+    async (tx) =>
+      (await tx.query("select list_my_conversations() l")).rows[0].l,
+  );
+  assert.equal(list.find((x: any) => x.id === chat).ticket_id, listing);
+
+  // A third asker takes the last ticket; the listing is then gone and the
+  // waiting request is declined with a notice.
+  const fromOut = await askTickets(outsider, listing, 1);
+  await decideTickets(host, fromOut, true);
+  const state = (
+    await db.query(
+      "select l.status,l.remaining,r.status as c_status from ticket_listings l join ticket_requests r on r.listing_id=l.id and r.id=$2 where l.id=$1",
+      [listing, fromC],
+    )
+  ).rows[0];
+  assert.deepEqual(
+    [state.status, state.remaining, state.c_status],
+    ["given", 0, "declined"],
+  );
+  const gone = await db.query(
+    "select title from notifications where user_id=$1 and kind='ticket_declined' and ref_id=$2",
+    [c, listing],
+  );
+  assert.equal(gone.rows[0].title, "Tickets are gone");
+  const hidden = await asUser(
+    c,
+    async (tx) =>
+      (await tx.query("select list_nearby_tickets(10.03,76.31) j")).rows[0].j,
+  );
+  assert.ok(!hidden.some((t: any) => t.id === listing));
+  // c asked, so c can still open the details and see the outcome.
+  const seen = await asUser(
+    c,
+    async (tx) =>
+      (await tx.query("select get_ticket_listing($1) j", [listing])).rows[0].j,
+  );
+  assert.equal(seen.my_request.status, "declined");
+  const ownerView = await asUser(
+    host,
+    async (tx) =>
+      (await tx.query("select get_ticket_listing($1) j", [listing])).rows[0].j,
+  );
+  assert.equal(ownerView.requests.length, 3);
+
+  // Withdrawing declines whoever is still waiting.
+  const second = await ticketListing(host, 2);
+  const waiting = await askTickets(b, second, 1);
+  await asUser(host, (tx) =>
+    tx.query("select withdraw_ticket_listing($1)", [second]),
+  );
+  assert.equal(
+    (
+      await db.query("select status from ticket_requests where id=$1", [
+        waiting,
+      ])
+    ).rows[0].status,
+    "declined",
+  );
+  const activity = await asUser(
+    host,
+    async (tx) =>
+      (await tx.query("select list_my_ticket_activity() a")).rows[0].a,
+  );
+  assert.ok(
+    activity.listings.some(
+      (t: any) => t.id === second && t.status === "withdrawn",
+    ),
+  );
+
+  // A reported ticket post can be removed by moderators.
+  const report = await asUser(
+    c,
+    async (tx) =>
+      (
+        await tx.query(
+          "select submit_content_report('ticket',$1,'scam','Asked for money first') id",
+          [listing],
+        )
+      ).rows[0].id,
+  );
+  await db.query("select review_content_report($1,'remove','Scam')", [report]);
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from ticket_listings where id=$1",
+        [listing],
+      )
+    ).rows[0].n,
+    0,
+  );
+});
+
+test("spare tickets: blocked, own, started and over-asking requests are refused", async () => {
+  const listing = await ticketListing(host, 2);
+  await assert.rejects(askTickets(host, listing, 1), /your own tickets/);
+  await assert.rejects(askTickets(b, listing, 3), /Only 2 tickets left/);
+  await asUser(c, (tx) => tx.query("select set_user_block($1,true)", [host]));
+  await assert.rejects(askTickets(c, listing, 1), /no longer available/);
+  const blockedView = await asUser(
+    c,
+    async (tx) =>
+      (await tx.query("select list_nearby_tickets(10.03,76.31) j")).rows[0].j,
+  );
+  assert.ok(!blockedView.some((t: any) => t.id === listing));
+  await asUser(c, (tx) => tx.query("select set_user_block($1,false)", [host]));
+  await db.query(
+    "update ticket_listings set starts_at=now()-interval '1 minute' where id=$1",
+    [listing],
+  );
+  await assert.rejects(askTickets(b, listing, 1), /no longer available/);
+  // Paid tickets need the "not more than I paid" tick; businesses can't post.
+  await assert.rejects(
+    asUser(host, (tx) =>
+      tx.query("select create_ticket_listing($1::jsonb)", [
+        JSON.stringify({
+          kind: "event",
+          title: "Concert",
+          venue_name: "Stadium",
+          lat: 10,
+          lng: 76,
+          starts_at: new Date(Date.now() + 86400_000).toISOString(),
+          quantity: 1,
+          price_cents: 50000,
+        }),
+      ]),
+    ),
+    /not more than you paid/,
+  );
+  await assert.rejects(ticketListing(biz, 1), /Finish your profile/);
+  // Nobody reads the tables directly.
+  await assert.rejects(
+    asUser(b, (tx) => tx.query("select * from ticket_listings")),
+  );
+});

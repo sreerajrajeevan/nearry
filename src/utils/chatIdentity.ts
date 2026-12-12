@@ -12,6 +12,8 @@ export type ChatIdentityInput = {
   businessName?: string | null;
   /** True for a booking chat (customer <-> business). */
   booking?: boolean;
+  /** True for a spare-tickets chat. */
+  ticket?: boolean;
   /** Offer or plan title the chat is about. */
   contextTitle?: string | null;
 };
@@ -42,6 +44,13 @@ export function chatIdentity(c: ChatIdentityInput): ChatIdentity {
       title: name,
       subtitle: context ? `Booking · ${context}` : "Booking",
       tag: "Booking",
+    };
+  if (c.ticket)
+    return {
+      kind: "plan",
+      title: name,
+      subtitle: context ? `Tickets · ${context}` : "Spare tickets",
+      tag: "Tickets",
     };
   return {
     kind: "plan",

@@ -46,6 +46,9 @@ import { AroundYouCard } from "../../components/AroundYouCard";
 import { aroundYouAvailable } from "../../services/aroundYou";
 import { FeaturedOffers } from "../../components/FeaturedOffers";
 import { StartingSoon } from "../../components/StartingSoon";
+import { SpareTicketsRow } from "../../components/SpareTickets";
+import { listNearbyTickets } from "../../services/tickets";
+import type { TicketListing } from "../../utils/tickets";
 import { VenueRow } from "../../components/VenueRow";
 import { DiscoverySearch } from "../../components/DiscoverySearch";
 import { LocationSheet } from "../../components/LocationSheet";
@@ -159,6 +162,20 @@ export function NearbyScreen() {
   const [dateMenuOpen, setDateMenuOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const hasLocation = demoMode || point !== null;
+  // Spare tickets around the same point (the demo uses Kakkanad, Kochi).
+  const [tickets, setTickets] = useState<TicketListing[]>([]);
+  const ticketLat = point?.latitude ?? (demoMode ? 10.0159 : undefined);
+  const ticketLng = point?.longitude ?? (demoMode ? 76.3419 : undefined);
+  const loadTickets = useCallback(async () => {
+    if (ticketLat == null || ticketLng == null) return setTickets([]);
+    try {
+      setTickets(
+        await listNearbyTickets({ latitude: ticketLat, longitude: ticketLng }),
+      );
+    } catch {
+      // Home works without this row; it tries again on the next visit.
+    }
+  }, [ticketLat, ticketLng]);
   const request = useRef(0);
   const scroll = useRef<FlatList<NeedPost>>(null);
   const picked = useRef(false);
@@ -479,6 +496,7 @@ export function NearbyScreen() {
   useFocusEffect(
     useCallback(() => {
       void load();
+      void loadTickets();
       void refreshMyRequests?.();
       // Live updates only while Home is the screen in front; leaving and
       // coming back reloads anyway.
@@ -489,11 +507,12 @@ export function NearbyScreen() {
         stopPosts();
         stopOffers();
       };
-    }, [load, refreshMyRequests]),
+    }, [load, loadTickets, refreshMyRequests]),
   );
   const onRefresh = async () => {
     cardOrigin?.refresh();
     setRefreshing(true);
+    void loadTickets();
     await load(true);
     setRefreshing(false);
   };
@@ -809,6 +828,21 @@ export function NearbyScreen() {
                     distanceOrigin={hintOrigin}
                     onOpen={(postId) =>
                       navigation.navigate("PostDetails", { postId })
+                    }
+                  />
+                  <SpareTicketsRow
+                    tickets={tickets}
+                    onOpen={(ticketId) =>
+                      navigation.navigate("TicketDetails", { ticketId })
+                    }
+                    onViewAll={() =>
+                      ticketLat != null &&
+                      ticketLng != null &&
+                      navigation.navigate("AllTickets", {
+                        latitude: ticketLat,
+                        longitude: ticketLng,
+                        label: nearWhat === "you" ? undefined : nearWhat,
+                      })
                     }
                   />
                   {aroundYouAvailable() && (

@@ -28,6 +28,8 @@ export const CLEAR_TABLES = [
   "plan_groups",
   "messages",
   "conversations",
+  "ticket_requests",
+  "ticket_listings",
   "content_reports",
   "user_blocks",
   "post_photos",
