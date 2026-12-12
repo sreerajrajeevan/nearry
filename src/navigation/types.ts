@@ -62,6 +62,15 @@ export type PersonalStackParamList = SafetyStackParamList & {
   CompleteProfile: undefined;
   SelfieVerification: undefined;
   OfferDetails: { offerId: string };
+  /** A confirmed booking's pass, shown at the venue. */
+  BookingPass: {
+    code: string;
+    offerTitle: string;
+    businessName?: string;
+    slot: string;
+    partySize: number;
+    checkedInAt?: string;
+  };
   /** Every live offer in Home's area; distances are [venueId, km] pairs. */
   AllOffers:
     | {
@@ -85,6 +94,8 @@ export type BusinessStackParamList = SafetyStackParamList & {
   BusinessVerification: undefined;
   ManageVenue: undefined;
   PlayersCard: undefined;
+  /** Scan or type a customer's booking pass to check them in. */
+  ScanPass: undefined;
 };
 
 export type BusinessTabNav = CompositeNavigationProp<

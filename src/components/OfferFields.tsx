@@ -10,6 +10,7 @@ import {
 import { MAX_PLACES, settledPlaces, typedPlaces } from "../utils/slotPlaces";
 import { colors, typography, weight } from "../theme";
 import { Icon } from "./Icon";
+import { Alert } from "../services/appAlert";
 
 export const SLOT_MINUTES = [30, 45, 60, 90, 120] as const;
 
@@ -150,6 +151,54 @@ export function SpotlightToggle({
         accessibilityLabel="Spotlight on Home"
         value={value}
         onValueChange={onChange}
+        trackColor={{ true: colors.amber, false: colors.border }}
+        thumbColor="#FFFFFF"
+      />
+    </View>
+  );
+}
+
+export const AUTO_CONFIRM_WARNING = {
+  title: "Confirm bookings automatically?",
+  message:
+    "Every booking for this offer will be confirmed the moment it's made, up to your slot limit. You won't be able to approve or decline people one by one. You can still cancel a booking if you have to.",
+};
+
+/**
+ * Per-offer switch: confirm bookings without waiting for the business.
+ * Turning it on asks first, because nobody can be declined afterwards.
+ */
+export function AutoConfirmToggle({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const change = (next: boolean) => {
+    if (!next) return onChange(false);
+    Alert.alert(AUTO_CONFIRM_WARNING.title, AUTO_CONFIRM_WARNING.message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Turn on", onPress: () => onChange(true) },
+    ]);
+  };
+  return (
+    <View style={styles.spotlight}>
+      <View style={styles.spotIcon}>
+        <Icon name="zap" size={18} color={colors.night} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.label}>Confirm bookings automatically</Text>
+        <Text style={styles.hint}>
+          {value
+            ? "On: every booking is accepted instantly"
+            : "Off: you confirm each booking"}
+        </Text>
+      </View>
+      <Switch
+        accessibilityLabel="Confirm bookings automatically"
+        value={value}
+        onValueChange={change}
         trackColor={{ true: colors.amber, false: colors.border }}
         thumbColor="#FFFFFF"
       />

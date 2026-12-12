@@ -668,6 +668,26 @@ export function ActivityScreen() {
                     </Text>
                   </View>
                   <Text style={styles.description}>{view.hint}</Text>
+                  {booking.status === "confirmed" &&
+                    !view.history &&
+                    !!booking.passCode && (
+                      <Button
+                        title={
+                          booking.checkedInAt
+                            ? "View pass · checked in"
+                            : "Show pass"
+                        }
+                        onPress={() =>
+                          navigation.navigate("BookingPass", {
+                            code: booking.passCode!,
+                            offerTitle: booking.offerTitle,
+                            slot: booking.slot,
+                            partySize: booking.partySize,
+                            checkedInAt: booking.checkedInAt,
+                          })
+                        }
+                      />
+                    )}
                   {booking.businessId && (
                     <Button
                       title="Message business"

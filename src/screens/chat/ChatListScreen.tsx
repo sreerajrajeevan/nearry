@@ -326,6 +326,17 @@ export function ChatListScreen({ navigation }: Props) {
           <Text accessibilityRole="header" style={styles.title}>
             Messages
           </Text>
+          {!personal && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Scan a customer's booking pass"
+              style={styles.scanBtn}
+              onPress={() => navigation.navigate("ScanPass")}
+            >
+              <Icon name="maximize" size={17} color={colors.onAmber} />
+              <Text style={styles.scanText}>Scan pass</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel={
@@ -743,6 +754,18 @@ const styles = StyleSheet.create({
     letterSpacing: -0.8,
     color: colors.text,
   },
+  scanBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    backgroundColor: colors.amber,
+    marginLeft: "auto",
+    marginRight: 10,
+  },
+  scanText: { fontSize: 15, color: colors.onAmber, ...weight("800") },
   iconBtn: {
     width: 44,
     height: 44,

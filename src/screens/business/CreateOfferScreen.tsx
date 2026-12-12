@@ -7,6 +7,7 @@ import {
   FormSection,
   SlotFields,
   SpotlightToggle,
+  AutoConfirmToggle,
 } from "../../components/OfferFields";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -98,6 +99,7 @@ export function CreateOfferScreen({ navigation }: Props) {
   const [resource, setResource] = useState("Main");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState<string | null>(null);
   const [isSpotlight, setIsSpotlight] = useState(false);
+  const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -201,6 +203,7 @@ export function CreateOfferScreen({ navigation }: Props) {
       resourceKey: resource.trim(),
       coverPhotoUrl,
       isSpotlight,
+      autoConfirm,
     };
     const err = validateOfferInput(input);
     if (err) {
@@ -233,6 +236,7 @@ export function CreateOfferScreen({ navigation }: Props) {
       setStartsAtDate(null);
       setEndsAtDate(null);
       setCapacity("10");
+      setAutoConfirm(false);
       setDuration("60");
       navigation.navigate("Dashboard");
     } catch (e) {
@@ -428,6 +432,7 @@ export function CreateOfferScreen({ navigation }: Props) {
             minutes={duration}
             onMinutes={setDuration}
           />
+          <AutoConfirmToggle value={autoConfirm} onChange={setAutoConfirm} />
         </FormSection>
         {formError ? <Text style={styles.formError}>{formError}</Text> : null}
         <Button

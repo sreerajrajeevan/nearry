@@ -46,6 +46,7 @@ function toDb(
     resource_key: input.resourceKey ?? "default",
     cover_photo_url: input.coverPhotoUrl ?? null,
     is_spotlight: input.isSpotlight ?? false,
+    auto_confirm: input.autoConfirm ?? false,
     status,
   };
 }
@@ -293,6 +294,7 @@ export async function createDraft(
       resourceKey: input.resourceKey ?? "default",
       coverPhotoUrl: input.coverPhotoUrl ?? undefined,
       isSpotlight: input.isSpotlight ?? false,
+      autoConfirm: input.autoConfirm ?? false,
       status: "draft",
       redemptions: 0,
       createdAt: new Date().toISOString(),
@@ -364,6 +366,7 @@ export async function updateOffer(
   if (input.coverPhotoUrl !== undefined)
     dbPatch.cover_photo_url = input.coverPhotoUrl;
   if (input.isSpotlight !== undefined) dbPatch.is_spotlight = input.isSpotlight;
+  if (input.autoConfirm !== undefined) dbPatch.auto_confirm = input.autoConfirm;
 
   if (useMock()) {
     const o = mockOffers.find((x) => x.id === offerId);
@@ -390,6 +393,7 @@ export async function updateOffer(
           ? o.coverPhotoUrl
           : (input.coverPhotoUrl ?? undefined),
       isSpotlight: input.isSpotlight ?? o.isSpotlight,
+      autoConfirm: input.autoConfirm ?? o.autoConfirm,
     });
     return o;
   }

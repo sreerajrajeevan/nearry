@@ -171,12 +171,14 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
     }
     setBooking(true);
     try {
-      await bookOffer(offerId, slot.id, partySize);
+      const { confirmed } = await bookOffer(offerId, slot.id, partySize);
       haptic("success");
       void refreshMine?.();
       toast(
-        `Booking requested · ${offer?.businessName ?? "The business"} will confirm`,
-        "clock",
+        confirmed
+          ? "Booking confirmed · show your pass from Activity at the venue"
+          : `Booking requested · ${offer?.businessName ?? "The business"} will confirm`,
+        confirmed ? "check" : "clock",
       );
       await load(true);
     } catch (e) {
@@ -617,8 +619,10 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
                 style={styles.bookBtn}
               />
               <Text style={styles.note}>
-                Up to {MAX_PARTY_SIZE} people per booking. Your place is held
-                for up to 30 minutes while the business confirms.{" "}
+                Up to {MAX_PARTY_SIZE} people per booking.{" "}
+                {offer.autoConfirm
+                  ? "Bookings are confirmed instantly."
+                  : "Your place is held for up to 30 minutes while the business confirms."}{" "}
                 {offer.priceCents === 0
                   ? "This offer is free."
                   : "You pay at the venue, nothing in the app."}

@@ -21,6 +21,7 @@ function fromView(row: Record<string, unknown>): Booking {
 }
 
 import { MAX_PARTY_SIZE } from "../utils/partySize";
+import type { CheckInResult } from "../utils/bookingPass";
 export { MAX_PARTY_SIZE };
 /** Waiting (unconfirmed) requests one person may hold at a time. */
 export const MAX_WAITING_REQUESTS = 3;
@@ -120,7 +121,7 @@ export async function bookOffer(
   offerId: string,
   slotId: string,
   partySize: number,
-): Promise<{ bookingId: string; seatsLeft: number }> {
+): Promise<{ bookingId: string; seatsLeft: number; confirmed: boolean }> {
   assertLive("book offers");
   if (
     !Number.isInteger(partySize) ||
@@ -145,7 +146,11 @@ export async function bookOffer(
         throw new Error(
           "You already requested this slot. Manage the existing booking in Activity.",
         );
-      return { bookingId: retry.id, seatsLeft: slot.seats_left };
+      return {
+        bookingId: retry.id,
+        seatsLeft: slot.seats_left,
+        confirmed: retry.status === "confirmed",
+      };
     }
     if (slot.seats_left < partySize)
       throw new Error("Choose an available slot with enough places.");
@@ -172,14 +177,24 @@ export async function bookOffer(
       businessId: offer.businessId,
       slot: slot.starts_at,
       partySize,
-      status: "pending",
-      holdExpiresAt: new Date(
-        Math.min(Date.now() + 30 * 60_000, new Date(slot.starts_at).getTime()),
-      ).toISOString(),
+      status: offer.autoConfirm ? "confirmed" : "pending",
+      holdExpiresAt: offer.autoConfirm
+        ? undefined
+        : new Date(
+            Math.min(
+              Date.now() + 30 * 60_000,
+              new Date(slot.starts_at).getTime(),
+            ),
+          ).toISOString(),
+      passCode: offer.autoConfirm ? "NR-DEMO42" : undefined,
       createdAt: new Date().toISOString(),
     };
     mockBookings.unshift(b);
-    return { bookingId: b.id, seatsLeft: slot.seats_left - partySize };
+    return {
+      bookingId: b.id,
+      seatsLeft: slot.seats_left - partySize,
+      confirmed: b.status === "confirmed",
+    };
   }
   const supabase = getSupabase()!;
   const { data, error } = await supabase.rpc("book_offer_slot", {
@@ -187,8 +202,45 @@ export async function bookOffer(
     p_party_size: partySize,
   });
   if (error) throw new Error(friendlyBookingError(error.message));
-  const res = data as { booking_id: string; seats_left: number };
-  return { bookingId: res.booking_id, seatsLeft: res.seats_left };
+  const res = data as {
+    booking_id: string;
+    seats_left: number;
+    status?: string;
+  };
+  return {
+    bookingId: res.booking_id,
+    seatsLeft: res.seats_left,
+    confirmed: res.status === "confirmed",
+  };
+}
+
+/**
+ * Business checks in a customer's pass (scanned QR or typed code). With
+ * `force`, a booking outside its time window is checked in anyway.
+ */
+export async function checkInBooking(
+  code: string,
+  force = false,
+): Promise<CheckInResult> {
+  assertLive("check in bookings");
+  const supabase = getSupabase()!;
+  const { data, error } = await supabase.rpc("check_in_booking", {
+    p_code: code,
+    p_force: force,
+  });
+  if (error) throw new Error(error.message);
+  const r = data as Record<string, any>;
+  return {
+    result: r.result,
+    bookingId: r.booking_id ?? undefined,
+    code: r.code ?? undefined,
+    customerName: r.customer_name ?? undefined,
+    partySize: r.party_size ?? undefined,
+    offerTitle: r.offer_title ?? undefined,
+    startsAt: r.starts_at ?? undefined,
+    endsAt: r.ends_at ?? undefined,
+    checkedInAt: r.checked_in_at ?? undefined,
+  };
 }
 
 /** My bookings as a customer, newest first. */

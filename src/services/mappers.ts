@@ -345,6 +345,7 @@ export type DbOffer = {
   status: "draft" | "live" | "ended" | "cancelled";
   cover_photo_url: string | null;
   is_spotlight: boolean;
+  auto_confirm?: boolean | null;
   created_at: string;
   business?: { display_name: string } | null;
 };
@@ -370,6 +371,8 @@ export type Offer = {
   status: "draft" | "live" | "ended" | "cancelled";
   coverPhotoUrl?: string;
   isSpotlight: boolean;
+  /** Bookings are confirmed as soon as they are made. */
+  autoConfirm?: boolean;
   createdAt: string;
 };
 
@@ -396,6 +399,7 @@ export function toOffer(row: DbOffer): Offer {
     status: row.status,
     coverPhotoUrl: row.cover_photo_url ?? undefined,
     isSpotlight: row.is_spotlight ?? false,
+    autoConfirm: row.auto_confirm ?? false,
     createdAt: row.created_at,
   };
 }
@@ -410,6 +414,8 @@ export type DbBooking = {
   slot: string;
   party_size: number;
   hold_expires_at?: string | null;
+  pass_code?: string | null;
+  checked_in_at?: string | null;
   status: "pending" | "confirmed" | "cancelled";
   created_at: string;
   customer?: { display_name: string } | null;
@@ -430,6 +436,9 @@ export type Booking = {
   status: "pending" | "confirmed" | "cancelled";
   createdAt: string;
   holdExpiresAt?: string;
+  /** Shown at the venue once the booking is confirmed. */
+  passCode?: string;
+  checkedInAt?: string;
 };
 
 export function toBooking(row: DbBooking): Booking {
@@ -446,6 +455,8 @@ export function toBooking(row: DbBooking): Booking {
     holdExpiresAt: row.hold_expires_at ?? undefined,
     status: row.status,
     createdAt: row.created_at,
+    passCode: row.pass_code ?? undefined,
+    checkedInAt: row.checked_in_at ?? undefined,
   };
 }
 

@@ -176,7 +176,7 @@ export function BookingsScreen({ navigation }: Props) {
                 <Text style={styles.offer}>{b.offerTitle}</Text>
               </View>
               <Badge
-                label={bookingState(b).label}
+                label={b.checkedInAt ? "Checked in" : bookingState(b).label}
                 tone={statusTone(b.status)}
               />
             </View>

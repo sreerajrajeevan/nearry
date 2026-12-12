@@ -40,6 +40,15 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Nearry to use the camera for an optional verification selfie or to scan customers' booking passes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

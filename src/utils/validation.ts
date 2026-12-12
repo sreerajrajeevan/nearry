@@ -79,6 +79,8 @@ export type OfferDraft = {
   resourceKey?: string;
   coverPhotoUrl?: string | null;
   isSpotlight?: boolean;
+  /** Confirm bookings as soon as they are made. */
+  autoConfirm?: boolean;
 };
 
 /**
