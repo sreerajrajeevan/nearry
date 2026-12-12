@@ -484,6 +484,7 @@ const KIND_LABELS = {
   message: "Private message",
   conversation: "Private chat",
   plan_message: "Group chat message",
+  ticket: "Spare tickets",
 };
 const ISO = /^\d{4}-\d{2}-\d{2}T/;
 const show = (v) =>

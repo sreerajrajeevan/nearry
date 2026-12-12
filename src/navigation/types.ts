@@ -82,6 +82,12 @@ export type PersonalStackParamList = SafetyStackParamList & {
     | undefined;
   Conversation: { conversationId: string; title?: string };
   Notifications: undefined;
+  /** Spare movie or event tickets someone is passing on. */
+  TicketDetails: { ticketId: string };
+  PostTickets: undefined;
+  MyTickets: undefined;
+  /** Spare tickets around a point. */
+  AllTickets: { latitude: number; longitude: number; label?: string };
 };
 
 export type BusinessStackParamList = SafetyStackParamList & {

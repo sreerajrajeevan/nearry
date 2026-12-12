@@ -14,7 +14,7 @@ import { PageHeading } from "../../components/PageHeading";
 
 import { RequestNote } from "../../components/RequestNote";
 import { PersonLink } from "../../components/PersonLink";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -23,7 +23,7 @@ import {
   RefreshControl,
   TouchableOpacity,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { useLiveQuery } from "../../hooks/useLiveQuery";
 import { postState } from "../../utils/flowState";
 import { requestPresentation, bookingPresentation } from "../../utils/activity";
@@ -54,6 +54,7 @@ import {
   subscribeToBookings,
 } from "../../services/bookings";
 import { getOrCreateConversation } from "../../services/chat";
+import { myTicketActivity } from "../../services/tickets";
 
 type Section = "plans" | "requests" | "bookings";
 const sections: { key: Section; label: string; icon: IconName }[] = [
@@ -76,6 +77,38 @@ export function ActivityScreen() {
   } | null>(null);
   const [now, setNow] = useState(Date.now);
   const lock = useRef(false);
+  const [ticketCounts, setTicketCounts] = useState({ waiting: 0, asked: 0 });
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      if (myId)
+        void myTicketActivity()
+          .then((t) => {
+            if (live)
+              setTicketCounts({
+                waiting: t.listings.reduce(
+                  (n, l) => n + (l.pendingCount ?? 0),
+                  0,
+                ),
+                asked: t.requests.filter(
+                  (r) => r.myRequest?.status === "pending",
+                ).length,
+              });
+          })
+          .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+    }, [myId]),
+  );
+  const ticketSummary =
+    [
+      ticketCounts.waiting &&
+        `${ticketCounts.waiting} ${ticketCounts.waiting === 1 ? "request" : "requests"} waiting for you`,
+      ticketCounts.asked && `${ticketCounts.asked} asked`,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Pass on movie or event tickets you can't use";
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(timer);
@@ -298,6 +331,21 @@ export function ActivityScreen() {
           <View style={styles.flex}>
             <Text style={styles.cardTitle}>My posts</Text>
             <Text style={styles.copy}>Manage the plans you’re hosting</Text>
+          </View>
+          <Icon name="chevron-right" size={20} />
+        </MotionPressable>
+        <MotionPressable
+          accessibilityRole="button"
+          accessibilityLabel={`Spare tickets. ${ticketSummary}`}
+          onPress={() => navigation.navigate("MyTickets")}
+          style={styles.postsLink}
+        >
+          <View style={styles.shortcutIcon}>
+            <Text style={styles.ticketEmoji}>🎟</Text>
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.cardTitle}>Spare tickets</Text>
+            <Text style={styles.copy}>{ticketSummary}</Text>
           </View>
           <Icon name="chevron-right" size={20} />
         </MotionPressable>
@@ -772,6 +820,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: { ...typography.body, color: colors.text, ...weight("600") },
   copy: { ...typography.bodySmall, color: colors.textDim, marginTop: 3 },
+  ticketEmoji: { fontSize: 20 },
   attention: {
     flexDirection: "row",
     alignItems: "center",
