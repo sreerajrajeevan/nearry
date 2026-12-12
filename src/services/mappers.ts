@@ -489,6 +489,8 @@ export type Conversation = {
   otherBusinessName?: string;
   postId?: string;
   bookingId?: string;
+  /** Spare-tickets chat between the owner and an approved requester. */
+  ticketId?: string;
   contextTitle: string;
   lastBody?: string;
   lastAt?: string;
@@ -504,6 +506,7 @@ export function toConversation(row: Record<string, unknown>): Conversation {
     otherBusinessName: (row.other_business_name as string) || undefined,
     postId: (row.post_id as string) ?? undefined,
     bookingId: (row.booking_id as string) ?? undefined,
+    ticketId: (row.ticket_id as string) ?? undefined,
     contextTitle: (row.context_title as string) ?? "Chat",
     lastBody: (row.last_body as string) ?? undefined,
     lastAt: (row.last_at as string) ?? undefined,

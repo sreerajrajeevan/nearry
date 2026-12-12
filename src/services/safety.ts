@@ -12,7 +12,8 @@ export type ReportKind =
   | "user"
   | "message"
   | "conversation"
-  | "plan_message";
+  | "plan_message"
+  | "ticket";
 export type ReportTarget = {
   kind: ReportKind;
   id: string;
@@ -105,7 +106,9 @@ export type ConversationSafety = {
   name: string;
   isBusiness?: boolean;
   businessName?: string | null;
-  kind?: "booking" | "plan";
+  kind?: "booking" | "plan" | "ticket";
+  /** Set for a spare-tickets chat. */
+  ticketId?: string | null;
   contextTitle?: string | null;
   canMessage: boolean;
   blockedByMe: boolean;
@@ -121,7 +124,8 @@ export async function conversationSafety(
           name: c.otherName,
           isBusiness: c.otherIsBusiness,
           businessName: c.otherBusinessName,
-          kind: c.bookingId ? "booking" : "plan",
+          kind: c.bookingId ? "booking" : c.ticketId ? "ticket" : "plan",
+          ticketId: c.ticketId,
           contextTitle: c.contextTitle,
           canMessage: !demoUserBlocked(c.otherUserId),
           blockedByMe: demoUserBlocked(c.otherUserId),
