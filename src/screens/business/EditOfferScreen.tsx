@@ -7,6 +7,7 @@ import {
   FormSection,
   SlotFields,
   SpotlightToggle,
+  AutoConfirmToggle,
 } from "../../components/OfferFields";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -92,6 +93,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
   const [resource, setResource] = useState("Main");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState<string | null>(null);
   const [isSpotlight, setIsSpotlight] = useState(false);
+  const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [picker, setPicker] = useState<{
     field: "startsAt" | "endsAt";
@@ -134,6 +136,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
       setResource(o.resourceKey ?? "Main");
       setCoverPhotoUrl(o.coverPhotoUrl ?? null);
       setIsSpotlight(o.isSpotlight ?? false);
+      setAutoConfirm(o.autoConfirm ?? false);
       setState("ready");
     } catch (e) {
       if (ticket === request.current) setState("error");
@@ -186,11 +189,13 @@ export function EditOfferScreen({ route, navigation }: Props) {
       resourceKey?: string;
       coverPhotoUrl?: string | null;
       isSpotlight?: boolean;
+      autoConfirm?: boolean;
     } = {
       title: title.trim(),
       description: description.trim(),
       coverPhotoUrl,
       isSpotlight,
+      autoConfirm,
     };
     // Empty + previously set → null (clear). Empty + never set → skip.
     const d = discount.trim();
@@ -370,6 +375,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
           </View>
 
           <SpotlightToggle value={isSpotlight} onChange={setIsSpotlight} />
+          <AutoConfirmToggle value={autoConfirm} onChange={setAutoConfirm} />
         </FormSection>
         {!isLive && (
           <>

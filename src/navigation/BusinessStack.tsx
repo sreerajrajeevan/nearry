@@ -17,6 +17,7 @@ import { BusinessTabs } from "./BusinessTabs";
 import { ConversationScreen } from "../screens/chat/ConversationScreen";
 import { NotificationCenterScreen } from "../screens/NotificationCenterScreen";
 import { PlayersCardScreen } from "../screens/business/PlayersCardScreen";
+import { ScanPassScreen } from "../screens/business/ScanPassScreen";
 import { MyOffersScreen } from "../screens/business/MyOffersScreen";
 import { EditOfferScreen } from "../screens/business/EditOfferScreen";
 import { EditBusinessProfileScreen } from "../screens/business/EditBusinessProfileScreen";
@@ -55,6 +56,7 @@ export function BusinessStack() {
       />
       <Stack.Screen name="ManageVenue" component={ManageVenueScreen} />
       <Stack.Screen name="PlayersCard" component={PlayersCardScreen} />
+      <Stack.Screen name="ScanPass" component={ScanPassScreen} />
       <Stack.Screen name="SafetyPrivacy" component={SafetyPrivacyScreen} />
       <Stack.Screen name="BlockedUsers" component={BlockedUsersScreen} />
       <Stack.Screen name="MyReports" component={MyReportsScreen} />

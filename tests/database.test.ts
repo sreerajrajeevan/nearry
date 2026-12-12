@@ -5057,6 +5057,165 @@ test("booking limits: up to 4 people, one booking per offer per day, at most 3 w
   await book(offers[3].slot, 1, busy);
 });
 
+test("auto-confirm offers confirm bookings at once, keep every limit and tell both sides", async () => {
+  const business = await auditBusiness(),
+    customer = await corePersonal();
+  const offer = await auditOffer(business);
+  // Businesses can switch it on when creating or editing an offer.
+  await asUser(business, (tx) =>
+    tx.query("select update_offer($1,$2::jsonb)", [
+      offer.id,
+      JSON.stringify({ auto_confirm: true }),
+    ]),
+  );
+  await asUser(business, (tx) =>
+    tx.query(
+      "insert into offers(business_id,title,description,starts_at,ends_at,slot_capacity,slot_minutes,resource_key,status,auto_confirm) values($1,'Auto draft','A friendly draft offer',now()+interval '1 day',now()+interval '2 days',2,60,gen_random_uuid()::text,'draft',true)",
+      [business],
+    ),
+  );
+  const book = (party: number) =>
+    asUser(
+      customer,
+      async (tx) =>
+        (await tx.query("select book_offer_slot($1,$2) r", [offer.slot, party]))
+          .rows[0].r,
+    );
+  await assert.rejects(book(5), /1 to 4 people/);
+  const res = await book(1);
+  const row = (
+    await db.query(
+      "select status,hold_expires_at,pass_code from bookings where id=$1",
+      [res.booking_id],
+    )
+  ).rows[0];
+  assert.equal(row.status, "confirmed");
+  assert.equal(row.hold_expires_at, null);
+  assert.match(row.pass_code, /^NR-[A-HJ-NP-Z2-9]{6}$/);
+  // The slot holds one person, so it is now full.
+  const other = await corePersonal();
+  await assert.rejects(
+    asUser(other, (tx) =>
+      tx.query("select book_offer_slot($1,1)", [offer.slot]),
+    ),
+    /not enough seats/,
+  );
+  const latest = async (user: string, kind: string) =>
+    (
+      await db.query(
+        "select title,body from notifications where user_id=$1 and kind=$2 order by created_at desc limit 1",
+        [user, kind],
+      )
+    ).rows[0];
+  const toBusiness = await latest(business, "booking");
+  assert.equal(toBusiness.title, "New booking");
+  assert.match(toBusiness.body, /Confirmed automatically\.$/);
+  assert.equal(
+    (await latest(customer, "booking_confirmed")).title,
+    "Booking confirmed",
+  );
+  // The business can still cancel in an emergency.
+  await asUser(business, (tx) =>
+    tx.query("select change_booking_status($1,'cancelled')", [res.booking_id]),
+  );
+});
+
+test("booking passes: issued on confirmation, checked in once by the offer's business only", async () => {
+  const business = await auditBusiness(),
+    rival = await auditBusiness(),
+    customer = await corePersonal();
+  const offer = await auditOffer(business);
+  const { booking_id } = await asUser(
+    customer,
+    async (tx) =>
+      (await tx.query("select book_offer_slot($1,1) r", [offer.slot])).rows[0]
+        .r,
+  );
+  const code = async () =>
+    (await db.query("select pass_code from bookings where id=$1", [booking_id]))
+      .rows[0].pass_code;
+  assert.equal(await code(), null, "no pass while waiting for the business");
+  const checkIn = (who: string, value: string, force = false) =>
+    asUser(
+      who,
+      async (tx) =>
+        (await tx.query("select check_in_booking($1,$2) r", [value, force]))
+          .rows[0].r,
+    );
+  assert.equal((await checkIn(business, "NR-ZZZZZZ")).result, "not_found");
+  await asUser(business, (tx) =>
+    tx.query("select change_booking_status($1,'confirmed')", [booking_id]),
+  );
+  const pass = await code();
+  assert.match(pass, /^NR-[A-HJ-NP-Z2-9]{6}$/);
+  // Another business, or the customer, learns nothing about the booking.
+  for (const who of [rival, customer]) {
+    const r = await checkIn(who, pass);
+    assert.equal(r.result, "other_business");
+    assert.equal(r.customer_name, undefined);
+  }
+  // The slot starts in 2 hours: too early without "Check in anyway".
+  const early = await checkIn(business, pass);
+  assert.equal(early.result, "wrong_time");
+  assert.equal(early.offer_title, "Audit haircut");
+  assert.equal(early.party_size, 1);
+  // QR text, lower case and spaces all resolve to the same pass.
+  const scanned = await checkIn(
+    business,
+    `nearry-pass:${pass.toLowerCase().replace("-", " - ")}`,
+    true,
+  );
+  assert.equal(scanned.result, "checked_in");
+  assert.equal(scanned.customer_name, "Neighbour");
+  const again = await checkIn(business, pass.slice(3), true);
+  assert.equal(again.result, "already");
+  assert.ok(again.checked_in_at);
+  // Nobody can mark a check-in or change a pass directly.
+  for (const who of [customer, business])
+    await assert.rejects(
+      asUser(who, (tx) =>
+        tx.query(
+          "update bookings set checked_in_at=now(), pass_code='NR-AAAAAA' where id=$1",
+          [booking_id],
+        ),
+      ),
+    );
+  // Pending and cancelled bookings don't check in.
+  const second = await auditOffer(business);
+  const other = await corePersonal();
+  const pending = await asUser(
+    other,
+    async (tx) =>
+      (await tx.query("select book_offer_slot($1,1) r", [second.slot])).rows[0]
+        .r,
+  );
+  await db.query("update bookings set pass_code='NR-PEND22' where id=$1", [
+    pending.booking_id,
+  ]);
+  assert.equal(
+    (await checkIn(business, "NR-PEND22", true)).result,
+    "not_confirmed",
+  );
+  await asUser(other, (tx) =>
+    tx.query("select change_booking_status($1,'cancelled')", [
+      pending.booking_id,
+    ]),
+  );
+  assert.equal(
+    (await checkIn(business, "NR-PEND22", true)).result,
+    "cancelled",
+  );
+  // Only signed-in users can call it.
+  assert.equal(
+    (
+      await db.query(
+        "select has_function_privilege('anon','public.check_in_booking(text,boolean)','execute') ok",
+      )
+    ).rows[0].ok,
+    false,
+  );
+});
+
 test("the usage report runs on the real schema and lists no people", async () => {
   const sql = await readFile("supabase/ops/usage-report.sql", "utf8");
   // Read-only: no writes or definitions anywhere in the report.
