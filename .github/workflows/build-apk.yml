@@ -77,7 +77,6 @@ jobs:
           EXPO_PUBLIC_SHARE_URL: ${{ vars.EXPO_PUBLIC_SHARE_URL || 'https://getnearry.com/open.html' }}
           # Crash reporting: on when the DSN variable is set (docs/crash-reporting.md).
           EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
-          EXPO_PUBLIC_CLARITY_PROJECT_ID: ${{ vars.EXPO_PUBLIC_CLARITY_PROJECT_ID }}
           EXPO_PUBLIC_SENTRY_ENVIRONMENT: debug-apk
           EXPO_PUBLIC_AROUND_YOU: ${{ inputs.around_you && '1' || '' }}
 
