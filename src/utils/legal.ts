@@ -1,7 +1,8 @@
 export type LegalPage = "privacy" | "terms" | "child-safety";
 export const POLICY_VERSION = "2026-10-19";
 export function legalUpdated(page: LegalPage): string {
-  return page === "terms" ? "19 October 2026" : "24 November 2026";
+  if (page === "terms") return "19 October 2026";
+  return page === "privacy" ? "12 December 2026" : "24 November 2026";
 }
 export function legalTitle(page: LegalPage): string {
   return page === "privacy"
@@ -89,7 +90,7 @@ export function legalSections(
     },
     {
       title: "Account and activity data",
-      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google sign-in provides identity information through Supabase Auth. We do not ask for a phone number or store a Google password. Posts, uploads, requests, bookings, chat messages, reports, blocks and notification read states are stored to operate those features.",
+      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google or Apple sign-in provides identity information through Supabase Auth. With Sign in with Apple you can choose to hide your email address, and Apple shares your name only if you allow it. We do not ask for a phone number or store a Google or Apple password. Posts, uploads, requests, bookings, chat messages, reports, blocks and notification read states are stored to operate those features.",
     },
     {
       title: "Location and permissions",
@@ -117,7 +118,7 @@ export function legalSections(
     },
     {
       title: "Service providers",
-      body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google is used when you choose Google sign-in. Sentry receives crash reports when reporting is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
+      body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google or Apple is used when you choose that sign-in; if you delete an account made with Apple, we ask Apple to revoke Nearry’s access. Sentry receives crash reports when reporting is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
     },
     {
       title: "Retention and account deletion",
