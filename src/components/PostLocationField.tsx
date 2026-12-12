@@ -28,6 +28,8 @@ export function PostLocationField({
   onChange,
   onDraftChange,
   disabled = false,
+  label,
+  placesOnly = false,
   required = false,
 }: {
   value: PostMeetingSpot | null;
@@ -35,6 +37,10 @@ export function PostLocationField({
   onDraftChange: (unfinished: boolean) => void;
   disabled?: boolean;
   required?: boolean;
+  /** Overrides "Meeting place". */
+  label?: string;
+  /** Map places only (with coordinates); skip Nearry venue matches. */
+  placesOnly?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -64,7 +70,8 @@ export function PostLocationField({
     let active = true;
     setVenues([]);
     setVenueError("");
-    if (value || disabled || manual || query.trim().length < 2) return;
+    if (value || disabled || manual || placesOnly || query.trim().length < 2)
+      return;
     const timer = setTimeout(
       () =>
         void searchVenues(query.trim())
@@ -83,7 +90,7 @@ export function PostLocationField({
       active = false;
       clearTimeout(timer);
     };
-  }, [query, value, disabled, manual]);
+  }, [query, value, disabled, manual, placesOnly]);
   const clear = () => {
     version.current++;
     setLocating(false);
@@ -125,7 +132,7 @@ export function PostLocationField({
   return (
     <View style={styles.section}>
       <Text style={styles.label}>
-        {required ? "Meeting place *" : "Meeting place (optional)"}
+        {label ?? (required ? "Meeting place *" : "Meeting place (optional)")}
       </Text>
       {value ? (
         <View style={styles.selected}>

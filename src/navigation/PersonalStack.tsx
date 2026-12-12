@@ -2,6 +2,10 @@ import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { SelfieVerificationScreen } from "../screens/personal/SelfieVerificationScreen";
 import { MyRequestsProvider } from "../store/MyRequestsContext";
 import { AllOffersScreen } from "../screens/personal/AllOffersScreen";
+import { AllTicketsScreen } from "../screens/personal/AllTicketsScreen";
+import { PostTicketsScreen } from "../screens/personal/PostTicketsScreen";
+import { MyTicketsScreen } from "../screens/personal/MyTicketsScreen";
+import { TicketDetailsScreen } from "../screens/personal/TicketDetailsScreen";
 import { HostProfileScreen } from "../screens/personal/HostProfileScreen";
 import {
   SafetyPrivacyScreen,
@@ -73,6 +77,10 @@ export function PersonalStack() {
           />
           <Stack.Screen name="OfferDetails" component={OfferDetailsScreen} />
           <Stack.Screen name="BookingPass" component={BookingPassScreen} />
+          <Stack.Screen name="TicketDetails" component={TicketDetailsScreen} />
+          <Stack.Screen name="PostTickets" component={PostTicketsScreen} />
+          <Stack.Screen name="MyTickets" component={MyTicketsScreen} />
+          <Stack.Screen name="AllTickets" component={AllTicketsScreen} />
           <Stack.Screen name="Conversation" component={ConversationScreen} />
           <Stack.Screen name="PlanGroup" component={PlanGroupScreen} />
           <Stack.Screen

@@ -124,7 +124,10 @@ export function PostEditor({
   onCancel,
   initialVenueId,
   initialUrgent = false,
+  header,
 }: {
+  /** Shown under the title of a new plan, e.g. the spare-tickets prompt. */
+  header?: React.ReactNode;
   postId?: string;
   onSaved: (id: string) => void;
   onCancel?: () => void;
@@ -693,6 +696,7 @@ export function PostEditor({
             />
           </View>
         </View>
+        {!postId && header}
         <PlanSection
           number={1}
           error={errorSection === 1 ? formError : ""}

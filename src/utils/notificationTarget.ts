@@ -11,6 +11,8 @@ export function notificationTarget(notice: AppNotification, role: AccountType) {
   if (notice.kind === "message" && notice.refId)
     return { screen: "Conversation", params: { conversationId: notice.refId } };
   if (role === "personal") {
+    if (notice.kind.startsWith("ticket_") && notice.refId)
+      return { screen: "TicketDetails", params: { ticketId: notice.refId } };
     if (notice.kind === "selfie_review")
       return {
         screen: "PersonalTabs",
