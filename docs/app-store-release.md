@@ -1,0 +1,162 @@
+# App Store release checklist
+
+Everything the code can do is done on the `release/app-store` branch. This page
+lists what can only happen once the Apple Developer account exists, in order.
+Do not tick an item just because the code for it exists: check it on a real
+iPhone build.
+
+## What the app already handles
+
+| Apple rule | How Nearry meets it |
+| --- | --- |
+| 4.8 Login services | Sign in with Apple on iPhone, above Google, using the official Apple button |
+| 5.1.1(v) Account deletion | Settings → Delete my account; Apple accounts also revoke Nearry's Apple access |
+| 5.1.1 Purpose strings | Location (while using only), camera (selfie + booking passes) and photos explain why; no Face ID, no background location |
+| 5.1.1(iv) Permission prompts | Custom screens before a system prompt say "Continue" / "Not now", never "Allow"; location is optional (area can be chosen by hand) |
+| 1.2 User-generated content | Terms with prohibited content, Report, Block, admin moderation, and an automatic offensive-words filter |
+| Privacy manifest | Required-reason APIs declared, no tracking, no tracking domains |
+| Export compliance | `ITSAppUsesNonExemptEncryption = NO` (standard HTTPS only) |
+| 3.1 Payments | No digital goods are sold; offers are paid at the venue (real-world services), so no In-App Purchase is needed |
+| 2.1 Reviewer access | Password review accounts (personal + business) and a sample booking pass |
+
+## 1. Apple Developer account
+
+1. Enrol at developer.apple.com (individual, or organization if you want the
+   seller name to read "Nearry"; organization needs a D-U-N-S number).
+2. Accept the Program License Agreement and, in App Store Connect →
+   Business, the Free Apps agreement. Add tax and banking only if you later
+   sell anything.
+
+## 2. Supabase: turn on Apple sign-in
+
+Supabase → Authentication → Sign In / Providers → **Apple** → enable.
+- Client IDs: `com.nearry.app`
+- Secret key: leave empty (native iPhone sign-in does not need it).
+
+## 3. Apple key for revoking access on deletion
+
+1. Certificates, Identifiers & Profiles → Keys → **+** → enable "Sign in with
+   Apple", primary App ID `com.nearry.app` → download the `.p8` (only once).
+2. Supabase → Edge Functions → Secrets: `APPLE_TEAM_ID`, `APPLE_KEY_ID`,
+   `APPLE_PRIVATE_KEY` (paste the whole `.p8` text yourself).
+3. Deploy: `supabase functions deploy revoke-apple` (JWT verification stays on).
+
+Without these three secrets deletion still works but Apple access is not
+revoked — finish this before submitting.
+
+## 4. EAS build settings
+
+The Android release builds in GitHub Actions; iPhone builds run on EAS's Macs,
+so the EAS **production** environment needs the same public values. In
+expo.dev → project → Environment variables (production), set:
+`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`,
+`EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_LEGAL_OWNER`,
+`EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_ENVIRONMENT`,
+`EXPO_PUBLIC_EAS_PROJECT_ID` and (secret) `SENTRY_AUTH_TOKEN`.
+`eas.json` already sets email sign-in, reviewer login and the share URL.
+
+Then:
+
+```sh
+eas build -p ios --profile production   # EAS creates certificates and the push key
+eas submit -p ios --latest              # uploads to App Store Connect / TestFlight
+```
+
+Let EAS create the distribution certificate, provisioning profile and the push
+notification key when it asks.
+
+## 5. Test on a real iPhone (TestFlight) before submitting
+
+- Sign in with Apple: new account (choose "Hide My Email"), then sign out and in again.
+- Google sign-in and email code sign-in.
+- Location: Allow, and separately "Don't Allow" — the app must still work with a typed area.
+- Notifications prompt: "Not now" leaves the app usable.
+- Camera: verification selfie and Scan pass; photo picker for a post.
+- Post a plan, request to join, chat, book an offer, show and scan a pass.
+- Type an offensive word in a post title: it must refuse with "Please remove offensive words."
+- Delete an Apple-made test account: Apple asks to confirm, deletion completes.
+- Run on the smallest supported iPhone (SE size) and the largest: no clipped text.
+- On an iPad the app opens in iPhone mode; check it does not crash.
+
+## 6. App Store Connect app record
+
+- Name: Nearry · Bundle ID: `com.nearry.app` · SKU: `nearry-ios` · Primary language: English (U.K.) or (U.S.)
+- Category: Social Networking (secondary: Lifestyle)
+- Privacy policy URL: https://getnearry.com/privacy.html
+- Support URL: https://getnearry.com · Marketing URL (optional): https://getnearry.com
+- Copyright: `2026 <owner name>`
+- Description, keywords and promo text: adapt `docs/play-store-listing.md`
+  (keywords ≤ 100 characters, e.g. `plans,meetup,nearby,friends,sports,events,offers,local,activities,games`).
+- After merging this branch, re-export the website legal pages
+  (`npm run legal:export`) so getnearry.com/privacy.html shows the 12 December 2026 text.
+
+## 7. App Privacy ("nutrition label")
+
+Tracking: **No**. Data linked to the user, used for App Functionality unless noted:
+
+| Apple data type | Why |
+| --- | --- |
+| Contact info → Name, Email address | Account, display name |
+| User content → Photos, Other user content, Customer support | Posts, offers, profile, reports |
+| User content → Emails or text messages? **No** — use "Other user content" for in-app chat |
+| Location → Precise location, Coarse location | Optional nearby results and chosen area |
+| Identifiers → User ID | Account |
+| Identifiers → Device ID | Push notification token (not for ads) |
+| Usage data → Product interaction | Join requests, bookings, read states |
+| Sensitive info → none (gender and age are "Other data types") |
+| Other data → Other data types | Gender, self-declared age, business details, verification selfie/proof (also App Functionality + fraud prevention) |
+| Diagnostics → Crash data, Performance data | Sentry, **not linked** to the user |
+
+Keep this table in step with `docs/play-data-safety.md`.
+
+## 8. Age rating
+
+Answer the questionnaire honestly; Nearry is for adults:
+- User-generated content, messaging/chat with strangers, social features: **Yes**
+- Unrestricted web access, gambling, contests: No
+- Content controls: Report, Block, moderation, filter: Yes
+- Set the age rating to **18+** (Nearry's terms require 18+).
+
+## 9. App Review information
+
+Sign-in required: **Yes**. Give both review accounts (passwords typed by you,
+never committed):
+
+- Personal: `nearry.play.personal@example.invalid`
+- Business: `nearry.play.business@example.invalid`
+
+Review notes (paste and fill in):
+
+> Nearry helps adults find nearby plans and local business offers.
+> To sign in with a review account: Log in → type the review email → tap
+> "Continue with email" → a password field appears → enter the password above. Real users sign in with Apple,
+> Google or a 6-digit email code.
+> The business account is already verified so offers can be published.
+> Booking pass test: the personal account has a confirmed booking. Open
+> Activity → Show pass. On the business account open Messages → Scan pass and
+> scan it, or type the code shown (NR-XXXXXX).
+> Location is optional: choose an area by name when asked.
+> Payments are made in person at the venue; the app sells no digital goods.
+> Account deletion: Profile → Settings → Delete my account.
+> Objectionable content: Report and Block are on posts, offers, venues,
+> profiles and chat messages; offensive words are blocked when saving; reports are reviewed by
+> the Nearry team.
+
+Before submitting, sign in with both accounts on the TestFlight build and make
+sure the sample booking exists and its slot is in the future (Apple can take a
+few days to review).
+
+## 10. Screenshots
+
+Required: 6.9-inch iPhone, **1320 × 2868** (or 1290 × 2796), 3–10 images,
+portrait. iPad screenshots are not needed (`supportsTablet` is false). Use the
+same scenes as the Play listing: Home, plan details, Activity/booking pass,
+chat, business dashboard.
+
+## Open decision for you
+
+Apple expects reported content to be handled quickly (their guideline asks for
+action within 24 hours). The current terms say "We may remove content…" without
+a time. If you can commit to reviewing reports within 24 hours, consider adding
+that to the terms in a later update — it needs your agreement, so it is not
+changed here.
