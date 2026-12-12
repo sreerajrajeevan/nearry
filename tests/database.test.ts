@@ -7836,3 +7836,63 @@ test("security: the API refuses writes to PostGIS reference tables", async () =>
   // Missing request settings (direct SQL, cron, tests) never block anything.
   await db.query("select public.guard_api_request()");
 });
+
+test("content filter: offensive words are refused everywhere, ordinary words still save", async () => {
+  const refused = /Please remove offensive words\./;
+  await assert.rejects(
+    db.query(
+      `insert into posts(author_id,title,description,starts_at,expires_at,vacancies,venue_id) values($1,'Bh0sdike game','Friendly game',now()+interval '4 hours',now()+interval '3 hours',2,'10000000-0000-0000-0000-000000000032')`,
+      [host],
+    ),
+    refused,
+  );
+  const ok = (
+    await db.query(
+      `insert into posts(author_id,title,description,starts_at,expires_at,vacancies,venue_id) values($1,'Scunthorpe class meetup','Passing notes at Essex Park',now()+interval '4 hours',now()+interval '3 hours',2,'10000000-0000-0000-0000-000000000032') returning id`,
+      [host],
+    )
+  ).rows[0].id;
+  assert.ok(ok);
+  await assert.rejects(
+    db.query("update profiles set bio='you N1GGER' where id=$1", [b]),
+    refused,
+  );
+  await assert.rejects(
+    db.query(
+      `insert into offers(business_id,title,description,starts_at,ends_at,status)values($1,'Madarchod deal','A regular offer description',now()+interval '2 hours',now()+interval '4 hours','draft')`,
+      [biz],
+    ),
+    refused,
+  );
+  const p = await post();
+  const r = await request(b, p);
+  await asUser(host, (tx) => tx.query("select approve_join_request($1)", [r]));
+  const conversation = (
+    await asUser(b, (tx) =>
+      tx.query("select get_or_create_conversation($1,$2,null) id", [host, p]),
+    )
+  ).rows[0].id;
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query(
+        "insert into messages(conversation_id,sender_id,body) values($1,$2,'Hey THAYOLI')",
+        [conversation, b],
+      ),
+    ),
+    refused,
+  );
+  // A title saved before a word was added still lets other changes through.
+  const older = await post();
+  await db.query("update posts set title='Zorblax night' where id=$1", [older]);
+  await db.query("insert into blocked_terms(term) values('zorblax')");
+  await db.query("update posts set vacancies=3 where id=$1", [older]);
+  await assert.rejects(
+    db.query("update posts set title='Zorblax again' where id=$1", [older]),
+    refused,
+  );
+  await db.query("delete from blocked_terms where term='zorblax'");
+  // Signed-in people cannot read or change the list itself.
+  await assert.rejects(
+    asUser(b, (tx) => tx.query("insert into blocked_terms(term) values('x')")),
+  );
+});
