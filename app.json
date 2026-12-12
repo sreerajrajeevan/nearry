@@ -24,25 +24,77 @@
     "icon": "./assets/icon.png",
     "ios": {
       "bundleIdentifier": "com.nearry.app",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1",
+              "0A2A.1",
+              "3B52.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1",
+              "85F4.1"
+            ]
+          }
+        ]
+      }
     },
     "name": "Nearry",
     "orientation": "portrait",
     "plugins": [
-      "expo-secure-store",
-      "expo-location",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-apple-authentication",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Nearry uses your location while you use the app to show plans, places and offers nearby. You can choose an area by hand instead.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Nearry to access a photo you choose for a post, profile or business.",
-          "cameraPermission": "Allow Nearry to take a private selfie for optional profile verification.",
+          "photosPermission": "Nearry lets you choose a photo from your library for your profile, a post or your business page.",
+          "cameraPermission": "Nearry uses the camera when you take an optional verification selfie or scan a customer's booking pass at your business.",
           "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Nearry to use the camera for an optional verification selfie or to scan customers' booking passes.",
+          "cameraPermission": "Nearry uses the camera when you take an optional verification selfie or scan a customer's booking pass at your business.",
           "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true

@@ -137,7 +137,7 @@ export function NotificationPrompt() {
           </Text>
           <Text style={styles.body}>{copy.body}</Text>
           <Button
-            title="Allow notifications"
+            title="Continue"
             variant="solid"
             loading={busy}
             onPress={() => void allow()}
