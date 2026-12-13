@@ -3,6 +3,7 @@ import { MESSAGE_KINDS, reportContext } from "./reportContext.ts";
 type Db = any;
 const SECTIONS = new Set([
   "overview",
+  "locations",
   "business",
   "selfies",
   "reports",
@@ -51,6 +52,8 @@ function json(body: unknown, status: number, origin: string | null) {
 async function list(db: Db, section: string, offset: number, filter?: string) {
   if (section === "overview")
     return { metrics: checked(await db.rpc("admin_console_overview")) };
+  if (section === "locations")
+    return { locations: checked(await db.rpc("admin_console_user_locations")) };
   if (section === "operations") {
     const [deletions, media, push] = await Promise.all([
       db
