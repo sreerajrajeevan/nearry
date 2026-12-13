@@ -8352,3 +8352,88 @@ test("admin user areas aggregate accounts, normalize labels, expire private area
   for (const id of ids)
     await db.query("delete from auth.users where id=$1", [id]);
 });
+
+test("ads stay off until an owner adds an ad unit and turns them on; apps can only read", async () => {
+  const off = await asUser(
+    null,
+    (tx) => tx.query("select get_ad_settings('android') s"),
+    "anon",
+  );
+  assert.deepEqual(off.rows[0].s, {
+    enabled: false,
+    unitId: "",
+    nearby: true,
+    offers: true,
+    everyN: 7,
+  });
+  for (const role of ["anon", "authenticated"]) {
+    await assert.rejects(
+      asUser(
+        role === "anon" ? null : b,
+        (tx) => tx.query("update app_ad_settings set enabled=true"),
+        role,
+      ),
+    );
+    await assert.rejects(
+      asUser(
+        role === "anon" ? null : b,
+        (tx) =>
+          tx.query("select admin_console_set_ads($1,'android',false,'')", [b]),
+        role,
+      ),
+    );
+    await assert.rejects(
+      asUser(
+        role === "anon" ? null : b,
+        (tx) => tx.query("select admin_console_ad_settings()"),
+        role,
+      ),
+    );
+  }
+  const unit = "ca-app-pub-3940256099942544/2247696110";
+  await assert.rejects(
+    db.query("select admin_console_set_ads($1,'android',true,'')", [b]),
+    /add the ad unit ID/,
+  );
+  await assert.rejects(
+    db.query("select admin_console_set_ads($1,'android',true,'not-a-unit')", [
+      b,
+    ]),
+    /Invalid ad unit ID/,
+  );
+  await db.query("select admin_console_set_ads($1,'android',true,$2)", [
+    b,
+    unit,
+  ]);
+  const on = await asUser(b, (tx) =>
+    tx.query("select get_ad_settings('android') s"),
+  );
+  assert.equal(on.rows[0].s.enabled, true);
+  assert.equal(on.rows[0].s.unitId, unit);
+  assert.equal(
+    (await db.query("select get_ad_settings('ios') s")).rows[0].s.enabled,
+    false,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from admin_console_audit where actor_id=$1 and action='ads:on' and note='android'",
+        [b],
+      )
+    ).rows[0].n,
+    1,
+  );
+  // Turning off keeps the unit for next time but no longer hands it out.
+  await db.query("select admin_console_set_ads($1,'android',false,$2)", [
+    b,
+    unit,
+  ]);
+  const admin = (await db.query("select admin_console_ad_settings() j")).rows[0]
+    .j;
+  assert.equal(admin.find((r: any) => r.platform === "android").unitId, unit);
+  assert.deepEqual(
+    (await db.query("select get_ad_settings('android') s")).rows[0].s.unitId,
+    "",
+  );
+  await db.query("select admin_console_set_ads($1,'android',false,'')", [b]);
+});

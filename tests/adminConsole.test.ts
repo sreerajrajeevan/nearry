@@ -882,3 +882,53 @@ test("admin: personal and business account queries filter roles before paginatio
     assert(query.range);
   }
 });
+
+test("admin: only owners with MFA can switch ads, and requests are validated", async () => {
+  const body = {
+    action: "ads",
+    platform: "android",
+    enabled: true,
+    unitId: " ca-app-pub-3940256099942544/2247696110 ",
+  };
+  const f = fixture();
+  assert.equal((await f.handler(req(body))).status, 200);
+  const call = f.calls.find((c) => c.rpc === "admin_console_set_ads");
+  assert.deepEqual(call.args, {
+    p_actor: user,
+    p_platform: "android",
+    p_enabled: true,
+    p_unit_id: "ca-app-pub-3940256099942544/2247696110",
+  });
+  const listed = fixture();
+  assert.equal(
+    (await listed.handler(req({ action: "list", section: "ads" }))).status,
+    200,
+  );
+  assert(listed.calls.some((c) => c.rpc === "admin_console_ad_settings"));
+  for (const settings of [
+    { role: "moderator" },
+    { member: false },
+    { aal: "aal1" },
+  ]) {
+    const denied = fixture(settings);
+    assert.equal((await denied.handler(req(body))).status, 403);
+    assert(!denied.calls.some((c) => c.rpc === "admin_console_set_ads"));
+  }
+  for (const bad of [
+    { ...body, platform: "web" },
+    { ...body, enabled: "yes" },
+    { ...body, unitId: 5 },
+    { ...body, unitId: "x".repeat(81) },
+  ]) {
+    const f2 = fixture();
+    assert.equal((await f2.handler(req(bad))).status, 400);
+    assert(!f2.calls.some((c) => c.rpc === "admin_console_set_ads"));
+  }
+  // The database's own explanation reaches the admin.
+  const refused = fixture({
+    rpcError: "Invalid: add the ad unit ID before turning ads on.",
+  });
+  const r = await refused.handler(req({ ...body, unitId: "" }));
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).error, /add the ad unit ID/);
+});

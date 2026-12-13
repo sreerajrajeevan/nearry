@@ -22,6 +22,7 @@ const NAV = [
   ["bookings", "Bookings", "Reservations"],
   ["operations", "Operations", "Deletion requests and background queues"],
   ["audit", "Decision history", "Who reviewed what and when"],
+  ["ads", "Ads", "Google ads between plans and offers in the app"],
 ];
 const safe = (value) =>
   String(value ?? "—").replace(
@@ -221,12 +222,14 @@ async function load() {
     currentRows = res.rows || [];
     if (requested === "overview") renderMetrics(res.metrics);
     else if (requested === "locations") renderLocations(res.locations);
+    else if (requested === "ads") renderAds(res.ads);
     else if (requested === "operations") renderOperations(res.operations);
     else renderTable(currentRows, requested);
     $("pagination").hidden =
       requested === "overview" ||
       requested === "operations" ||
-      requested === "locations";
+      requested === "locations" ||
+      requested === "ads";
     $("page-label").textContent = "Page " + (1 + page / 25);
     $("previous").disabled = page === 0;
     $("next").disabled = !res.hasMore || page >= 5000;
@@ -323,6 +326,88 @@ function renderLocations(data) {
       ),
     ) +
     "</section>";
+}
+const AD_PLATFORMS = { android: "Android", ios: "iPhone" };
+function renderAds(rows) {
+  const owner = role === "owner";
+  $("content").innerHTML =
+    '<section class="panel ads-panel"><h2>Google ads</h2><p>When ads are on, people with personal accounts see one ad card, marked “Ad”, after every few plans in Nearby and after every few offers in All offers. Business accounts never see ads. There are no ads in chats, while posting or during sign-up. Changes reach phones within about an hour. Earnings are in your AdMob account.</p>' +
+    (owner ? "" : "<p><strong>Only owners can change ads.</strong></p>") +
+    '<div class="ads-list">' +
+    (rows || [])
+      .map((r) => {
+        const name = AD_PLATFORMS[r.platform] || r.platform;
+        return (
+          '<div class="ads-row" data-platform="' +
+          safe(r.platform) +
+          '"><div class="ads-state"><strong>' +
+          safe(name) +
+          "</strong> " +
+          (r.enabled
+            ? '<span class="chip ads-on">On</span>'
+            : '<span class="chip">Off</span>') +
+          '<p class="muted">Ad after every ' +
+          safe(r.everyN) +
+          " cards · Updated " +
+          safe(date(r.updatedAt)) +
+          (r.platform === "ios" ? " · The iPhone app isn’t released yet" : "") +
+          '</p></div><label class="ads-unit">AdMob native ad unit ID<input data-ad-unit="' +
+          safe(r.platform) +
+          '" value="' +
+          safe(r.unitId || "") +
+          '" placeholder="ca-app-pub-1234567890123456/1234567890" autocomplete="off" spellcheck="false"' +
+          (owner ? "" : " disabled") +
+          '></label><button class="' +
+          (r.enabled ? "secondary" : "primary") +
+          '" data-ads-toggle="' +
+          safe(r.platform) +
+          '" data-ads-next="' +
+          (r.enabled ? "off" : "on") +
+          '"' +
+          (owner ? "" : " disabled") +
+          ">" +
+          (r.enabled ? "Turn ads off" : "Turn ads on") +
+          "</button></div>"
+        );
+      })
+      .join("") +
+    "</div></section>";
+}
+async function toggleAds(platform, next) {
+  if (actionBusy) return;
+  const input = document.querySelector('[data-ad-unit="' + platform + '"]');
+  const unitId = (input?.value || "").trim();
+  const enabled = next === "on";
+  if (enabled && !/^ca-app-pub-[0-9]{16}\/[0-9]{10}$/.test(unitId)) {
+    feedback(
+      "Paste the native ad unit ID from AdMob first. It looks like ca-app-pub-1234567890123456/1234567890.",
+    );
+    input?.focus();
+    return;
+  }
+  if (
+    !confirm(
+      enabled
+        ? "Turn on Google ads for " +
+            (AD_PLATFORMS[platform] || platform) +
+            "? People will start seeing ad cards within about an hour."
+        : "Turn off Google ads for " +
+            (AD_PLATFORMS[platform] || platform) +
+            "?",
+    )
+  )
+    return;
+  actionBusy = true;
+  feedback(enabled ? "Turning ads on…" : "Turning ads off…");
+  try {
+    const res = await call({ action: "ads", platform, enabled, unitId });
+    renderAds(res.ads);
+    feedback(enabled ? "Ads are on." : "Ads are off.");
+  } catch (error) {
+    feedback(error.message);
+  } finally {
+    actionBusy = false;
+  }
 }
 function renderMetrics(m) {
   const items = [
@@ -1303,6 +1388,9 @@ async function start() {
       void decideAccount(accountDecision.dataset.accountDecision);
     const decision = event.target.closest("[data-decision]");
     if (decision) void decide(decision.dataset.decision);
+    const adsToggle = event.target.closest("[data-ads-toggle]");
+    if (adsToggle)
+      void toggleAds(adsToggle.dataset.adsToggle, adsToggle.dataset.adsNext);
   });
   $("view-proof").addEventListener("click", viewProof);
   $("dialog-close").addEventListener("click", () => closeDialog());

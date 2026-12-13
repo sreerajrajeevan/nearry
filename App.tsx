@@ -18,6 +18,7 @@ import {
   PlusJakartaSans_800ExtraBold,
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { AuthProvider, useAuth } from "./src/store/AuthContext";
+import { AdsProvider } from "./src/store/AdsContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { BRAND_ASSETS } from "./src/components/BrandLogo";
 import { StartupSplash } from "./src/components/StartupSplash";
@@ -131,11 +132,13 @@ function App() {
             <AuthProvider>
               <UnreadProvider>
                 <CardDistanceProvider>
-                  <AppShell
-                    resourcesReady={
-                      !!(fontsLoaded || fontError) && !!(assets || assetError)
-                    }
-                  />
+                  <AdsProvider>
+                    <AppShell
+                      resourcesReady={
+                        !!(fontsLoaded || fontError) && !!(assets || assetError)
+                      }
+                    />
+                  </AdsProvider>
                 </CardDistanceProvider>
               </UnreadProvider>
             </AuthProvider>

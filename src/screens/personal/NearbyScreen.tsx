@@ -98,6 +98,9 @@ import { useDiscoveryClock } from "../../hooks/useDiscoveryClock";
 import { EnterView, MotionPressable } from "../../components/Motion";
 import { offerDiscoveryCategory } from "../../utils/offerDiscovery";
 import { onboardingPreferences } from "../../utils/onboarding";
+import { FeedAd } from "../../components/ads/FeedAd";
+import { useAds } from "../../store/AdsContext";
+import { adAfter } from "../../utils/ads";
 
 const DISCOVERY_CATEGORIES: readonly DiscoveryCategory[] = [
   "Play",
@@ -118,6 +121,7 @@ export function NearbyScreen() {
   const navigation = useNavigation<PersonalTabNav>();
   const route = useRoute<RouteProp<PersonalTabParamList, "Nearby">>();
   const { demoMode, profile, session } = useAuth();
+  const ads = useAds();
   const now = useDiscoveryClock();
   const cardOrigin = useCardDistanceOrigin();
   const [resultOrigin, setResultOrigin] = useState<DistanceOrigin | null>(null);
@@ -657,6 +661,7 @@ export function NearbyScreen() {
         distanceOrigin={hintOrigin}
         onPress={() => navigation.navigate("PostDetails", { postId: post.id })}
       />
+      {adAfter(ads, "nearby", index) && <FeedAd unitId={ads.unitId} />}
     </EnterView>
   );
 

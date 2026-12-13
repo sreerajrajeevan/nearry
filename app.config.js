@@ -18,10 +18,34 @@ module.exports = ({ config }) => {
     throw new Error(
       "EAS project IDs disagree. Use the same project for builds and push notifications.",
     );
+  // AdMob app IDs aren't secret. Until the real ones are set (repository
+  // variables ADMOB_ANDROID_APP_ID / ADMOB_IOS_APP_ID), Google's sample IDs
+  // keep the build working; ads stay off unless the admin console turns them on.
+  const admob = (name, fallback) => {
+    const value = process.env[name]?.trim();
+    if (value && !/^ca-app-pub-\d{16}~\d{10}$/.test(value))
+      throw new Error(name + " must look like ca-app-pub-1234567890123456~1234567890.");
+    return value || fallback;
+  };
   return {
     ...config,
     plugins: [
       ...(config.plugins ?? []),
+      [
+        "react-native-google-mobile-ads",
+        {
+          androidAppId: admob(
+            "ADMOB_ANDROID_APP_ID",
+            "ca-app-pub-3940256099942544~3347511713",
+          ),
+          iosAppId: admob(
+            "ADMOB_IOS_APP_ID",
+            "ca-app-pub-3940256099942544~1458002511",
+          ),
+          // Nothing ad-related starts until ads are switched on and consent is handled.
+          delayAppMeasurementInit: true,
+        },
+      ],
       "@react-native-community/datetimepicker",
       // Plans around you: Bluetooth permissions only when the feature is on.
       "./plugins/withNearbyBle",

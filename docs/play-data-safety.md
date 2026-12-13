@@ -20,12 +20,15 @@ that assessment. Do not simply answer “No data collected” or “No data shar
 | App interactions / other actions                    | Join requests, bookings, blocks, notification preferences and read states                                                                                                                                                     | Collected when those features are used; functionality and abuse prevention                                                                                                                                                                                                         |
 | Crash logs / Diagnostics (App info and performance) | Sentry crash reports when EXPO_PUBLIC_SENTRY_DSN is set: error, stack, app version, device model/OS, recent screen names. No user ID, IP, typed text, messages or location; emails/phone numbers/coordinates masked on device | Collected automatically on crashes; analytics of app stability. Not linked to the user's identity. Set Sentry data retention to 90 days to match the policy                                                                                                                        |
 | Device or other IDs                                 | Expo/FCM push registration token associated with an account                                                                                                                                                                   | Optional notifications; functionality. This is not an advertising identifier                                                                                                                                                                                                       |
+| Device or other IDs (advertising)                   | Google AdMob: advertising ID, IP-based approximate location and ad interactions, collected by the Google Mobile Ads SDK when ads are switched on                                                                              | Collected by the SDK (shared with Google); advertising or marketing, analytics, fraud prevention. Not for business accounts. EEA/UK consent via Google UMP; users can reset/delete the advertising ID                                                                              |
 
 Check whether bookings/reservations with prices fall under **Purchase history**
 for the actual offering. The absence of an in-app payment SDK alone does not
 settle that answer. There is no payment-card, bank-account, phone-number,
-contacts, background-location, advertising or cross-app tracking
-feature in the reviewed code. The microphone is used only to record voice
+contacts or background-location feature in the reviewed code. The Google
+Mobile Ads SDK (AdMob native ads) is included: answer **Contains ads: Yes**,
+declare the **Advertising ID** use (the SDK adds the `AD_ID` permission), and
+mark the advertising data above as **shared** with Google. The microphone is used only to record voice
 messages the user chooses to send. Recheck the final dependency manifest.
 Provider operational logs may involve diagnostics and additional metadata;
 confirm their actual collection/retention rather than declaring them absent.

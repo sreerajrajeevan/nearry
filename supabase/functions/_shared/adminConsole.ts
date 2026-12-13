@@ -14,6 +14,7 @@ const SECTIONS = new Set([
   "bookings",
   "operations",
   "audit",
+  "ads",
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAGE_SIZE = 25;
@@ -55,6 +56,8 @@ async function list(db: Db, section: string, offset: number, filter?: string) {
     return { metrics: checked(await db.rpc("admin_console_overview")) };
   if (section === "locations")
     return { locations: checked(await db.rpc("admin_console_user_locations")) };
+  if (section === "ads")
+    return { ads: checked(await db.rpc("admin_console_ad_settings")) };
   if (section === "operations") {
     const [deletions, media, push] = await Promise.all([
       db
@@ -531,6 +534,26 @@ export function createAdminConsoleHandler(
             .createSignedUrl(review.document_path, 60),
         );
         return json({ url: signed.signedUrl, expiresIn: 60 }, 200, origin);
+      }
+      if (payload.action === "ads") {
+        if (member.data.role !== "owner")
+          return json({ error: "Only owners can change ads" }, 403, origin);
+        if (
+          !["android", "ios"].includes(payload.platform) ||
+          typeof payload.enabled !== "boolean" ||
+          typeof payload.unitId !== "string" ||
+          payload.unitId.length > 80
+        )
+          return json({ error: "Invalid ads setting" }, 400, origin);
+        const ads = checked(
+          await db.rpc("admin_console_set_ads", {
+            p_actor: user.id,
+            p_platform: payload.platform,
+            p_enabled: payload.enabled,
+            p_unit_id: payload.unitId.trim(),
+          }),
+        );
+        return json({ ads }, 200, origin);
       }
       if (payload.action === "decide") {
         const kind = payload.kind,

@@ -6,7 +6,7 @@ import {
 } from "../../components/AccountMenuRow";
 import { BackButton } from "../../components/BackButton";
 import { LoadingState } from "../../components/LoadingState";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Linking,
   Modal,
@@ -17,6 +17,10 @@ import {
   View,
 } from "react-native";
 import { Screen } from "../../components/Screen";
+import {
+  adPrivacyChoicesAvailable,
+  showAdPrivacyChoices,
+} from "../../services/adsSdk";
 import { Button } from "../../components/Button";
 import { Input } from "../../components/Input";
 import { PageHeading } from "../../components/PageHeading";
@@ -61,6 +65,16 @@ function Back({ navigation }: { navigation: Nav }) {
 }
 
 export function SafetyPrivacyScreen({ navigation }: { navigation: Nav }) {
+  // Only shown where Google's consent rules apply (EEA, UK and similar) and
+  // ads have asked for consent on this phone.
+  const [adChoices, setAdChoices] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void adPrivacyChoicesAvailable().then((ok) => live && setAdChoices(ok));
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
     <Screen scroll style={styles.page}>
       <Back navigation={navigation} />
@@ -96,6 +110,21 @@ export function SafetyPrivacyScreen({ navigation }: { navigation: Nav }) {
           hint="How Nearry handles your information"
           onPress={() => navigation.navigate("Legal", { page: "privacy" })}
         />
+        {adChoices && (
+          <AccountMenuRow
+            icon="sliders"
+            title="Ad privacy choices"
+            hint="Change your consent for personalised ads"
+            onPress={() =>
+              void showAdPrivacyChoices().catch(() =>
+                Alert.alert(
+                  "Ad privacy choices",
+                  "This couldn’t open. Check your connection and try again.",
+                ),
+              )
+            }
+          />
+        )}
         <AccountMenuRow
           icon="file-text"
           title="Community guidelines & terms"
