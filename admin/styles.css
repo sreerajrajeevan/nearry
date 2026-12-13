@@ -669,3 +669,12 @@ details.snapshot summary {
   color: var(--muted);
   margin-bottom: 6px;
 }
+
+.location-panel {
+  margin-top: 24px;
+}
+.location-panel p {
+  color: var(--muted);
+  max-width: 78ch;
+  line-height: 1.6;
+}
