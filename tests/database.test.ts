@@ -4698,6 +4698,10 @@ test("group message throttling spans groups and still permits a safe retry", asy
 
 test("plan inbox uses the plan calendar before the 200 group limit and returns reminder metadata privately", async () => {
   const owner = await corePersonal();
+  // "Today" ends at 23:59 local; posts must start 15+ minutes ahead, so pick a
+  // zone whose day isn't about to end (Kiritimati's ends at 10:00 UTC).
+  const hourUtc = new Date().getUTCHours();
+  const zone = hourUtc === 9 ? "Pacific/Pago_Pago" : "Pacific/Kiritimati";
   const next = await db.query(
     `insert into posts(author_id,title,description,starts_at,vacancies,venue_id,plan_details)
     select $1,'Future noisy plan','A future plan with recent messages',now()+interval '3 days'+n*interval '1 minute',3,'10000000-0000-0000-0000-000000000032','{"durationMinutes":90,"activity":"movies"}'::jsonb from generate_series(1,201) n returning id`,
@@ -4706,8 +4710,8 @@ test("plan inbox uses the plan calendar before the 200 group limit and returns r
   const today = (
     await db.query(
       `insert into posts(author_id,title,description,starts_at,vacancies,venue_name,location_lat,location_lng,location_source,plan_details)
-    values($1,'Today movie date','A plan pinned by its actual date',timezone('Pacific/Kiritimati',date_trunc('day',timezone('Pacific/Kiritimati',now()))+interval '23 hours 59 minutes'),3,'Cinema',-30,-140,'manual','{"durationMinutes":120,"activity":"movies"}') returning id,starts_at`,
-      [owner],
+    values($1,'Today movie date','A plan pinned by its actual date',timezone($2,date_trunc('day',timezone($2,now()))+interval '23 hours 59 minutes'),3,'Cinema',-30,-140,'manual','{"durationMinutes":120,"activity":"movies"}') returning id,starts_at`,
+      [owner, zone],
     )
   ).rows[0];
   const participant = await corePersonal();
@@ -4731,7 +4735,7 @@ test("plan inbox uses the plan calendar before the 200 group limit and returns r
   );
   const inbox = (
     await asUser(owner, (tx) =>
-      tx.query("select list_my_plan_groups('Pacific/Kiritimati') g"),
+      tx.query("select list_my_plan_groups($1) g", [zone]),
     )
   ).rows[0].g;
   assert.equal(inbox.length, 200);
@@ -4753,7 +4757,7 @@ test("plan inbox uses the plan calendar before the 200 group limit and returns r
   assert.ok(!("age" in details) && !("email" in details));
   const invisible = (
     await asUser(outsider, (tx) =>
-      tx.query("select list_my_plan_groups('Pacific/Kiritimati') g"),
+      tx.query("select list_my_plan_groups($1) g", [zone]),
     )
   ).rows[0].g;
   assert.ok(!invisible.some((g: any) => g.postId === today.id));
@@ -8135,5 +8139,191 @@ test("spare tickets: blocked, own, started and over-asking requests are refused"
   // Nobody reads the tables directly.
   await assert.rejects(
     asUser(b, (tx) => tx.query("select * from ticket_listings")),
+  );
+});
+
+test("app release config: anyone can read the minimum version, nobody can change it", async () => {
+  const read = await asUser(
+    null,
+    (tx) => tx.query("select get_app_release_config('android') c"),
+    "anon",
+  );
+  assert.deepEqual(read.rows[0].c, { min_version_code: 0, message: "" });
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query("update app_release_config set min_version_code=99"),
+    ),
+  );
+  await db.query(
+    "update app_release_config set min_version_code=7, message='Please update' where platform='android'",
+  );
+  const after = await asUser(b, (tx) =>
+    tx.query("select get_app_release_config('android') c"),
+  );
+  assert.deepEqual(after.rows[0].c, {
+    min_version_code: 7,
+    message: "Please update",
+  });
+  assert.deepEqual(
+    (await db.query("select get_app_release_config('windows') c")).rows[0].c,
+    { min_version_code: 0, message: "" },
+  );
+  await db.query(
+    "update app_release_config set min_version_code=0, message='' where platform='android'",
+  );
+});
+
+test("chat media: voice everywhere, photos only in ticket chats, members-only files", async () => {
+  const upload = (who: string, path: string) =>
+    asUser(who, (tx) =>
+      tx.query(
+        "insert into storage.objects(bucket_id,name) values('chat_media',$1)",
+        [path],
+      ),
+    );
+  const canRead = async (who: string, path: string) =>
+    (
+      await asUser(who, (tx) =>
+        tx.query(
+          "select count(*)::int n from storage.objects where bucket_id='chat_media' and name=$1",
+          [path],
+        ),
+      )
+    ).rows[0].n === 1;
+
+  // A plan chat between host and b: voice yes, photos no.
+  const p = await post();
+  const r = await request(b, p);
+  await asUser(host, (tx) => tx.query("select approve_join_request($1)", [r]));
+  const planChat = (
+    await asUser(b, (tx) =>
+      tx.query("select get_or_create_conversation($1,$2,null) id", [host, p]),
+    )
+  ).rows[0].id;
+  const voice = `dm/${planChat}/${b}/voice-key-0001.m4a`;
+  await upload(b, voice);
+  // Someone else's folder or another chat's folder is refused.
+  await assert.rejects(upload(c, `dm/${planChat}/${c}/voice-key-0002.m4a`));
+  await assert.rejects(upload(b, `dm/${planChat}/${host}/voice-key-0003.m4a`));
+  await assert.rejects(upload(b, `dm/${planChat}/${b}/photo-key-0001.jpg`));
+  const sent = (
+    await asUser(b, (tx) =>
+      tx.query(
+        "select send_direct_media($1,'voice',$2,4200,'voice-key-0001') m",
+        [planChat, voice],
+      ),
+    )
+  ).rows[0].m;
+  assert.equal(sent.media_kind, "voice");
+  assert.equal(sent.body, "🎤 Voice message");
+  assert.equal(sent.media_duration_ms, 4200);
+  // Retrying the same send returns the same message.
+  const again = (
+    await asUser(b, (tx) =>
+      tx.query(
+        "select send_direct_media($1,'voice',$2,4200,'voice-key-0001') m",
+        [planChat, voice],
+      ),
+    )
+  ).rows[0].m;
+  assert.equal(again.id, sent.id);
+  const notice = await db.query(
+    "select body from notifications where kind='message' and message_id=$1",
+    [sent.id],
+  );
+  assert.equal(notice.rows[0].body, "🎤 Voice message");
+  assert.equal(await canRead(host, voice), true);
+  assert.equal(await canRead(c, voice), false);
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query(
+        "select send_direct_media($1,'image',$2,null,'photo-key-0001')",
+        [planChat, `dm/${planChat}/${b}/photo-key-0001.jpg`],
+      ),
+    ),
+    /only be sent in spare-tickets chats/,
+  );
+  // Too long, or never uploaded.
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query(
+        "select send_direct_media($1,'voice',$2,180000,'voice-key-0004')",
+        [planChat, `dm/${planChat}/${b}/voice-key-0004.m4a`],
+      ),
+    ),
+    /up to 2 minutes/,
+  );
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query(
+        "select send_direct_media($1,'voice',$2,3000,'voice-key-0005')",
+        [planChat, `dm/${planChat}/${b}/voice-key-0005.m4a`],
+      ),
+    ),
+    /upload didn't finish/,
+  );
+  // Media columns can't be written directly.
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query(
+        "insert into messages(conversation_id,sender_id,body,media_kind,media_path) values($1,$2,'x','image',$3)",
+        [planChat, b, voice],
+      ),
+    ),
+  );
+
+  // A ticket chat allows photos (the ticket QR).
+  const listing = await ticketListing(host, 1);
+  const ask = await askTickets(c, listing, 1);
+  await decideTickets(host, ask, true);
+  const ticketChat = (
+    await asUser(c, (tx) => tx.query("select open_ticket_chat($1) id", [ask]))
+  ).rows[0].id;
+  const qr = `dm/${ticketChat}/${host}/qr-photo-0001.jpg`;
+  await upload(host, qr);
+  const photo = (
+    await asUser(host, (tx) =>
+      tx.query(
+        "select send_direct_media($1,'image',$2,null,'qr-photo-0001') m",
+        [ticketChat, qr],
+      ),
+    )
+  ).rows[0].m;
+  assert.equal(photo.body, "📷 Photo");
+  assert.equal(await canRead(c, qr), true);
+  assert.equal(await canRead(b, qr), false);
+
+  // Group chats take voice only.
+  const group = (
+    await db.query("select id from plan_groups where post_id=$1", [p])
+  ).rows[0].id;
+  const groupVoice = `group/${group}/${host}/group-voice-01.m4a`;
+  await upload(host, groupVoice);
+  await assert.rejects(upload(c, `group/${group}/${c}/group-voice-02.m4a`));
+  await assert.rejects(
+    upload(host, `group/${group}/${host}/group-photo-01.jpg`),
+  );
+  const gm = (
+    await asUser(host, (tx) =>
+      tx.query(
+        "select send_plan_group_media($1,'voice',$2,9000,'group-voice-01') m",
+        [group, groupVoice],
+      ),
+    )
+  ).rows[0].m;
+  assert.equal(gm.media_kind, "voice");
+  assert.equal(await canRead(b, groupVoice), true);
+  assert.equal(await canRead(c, groupVoice), false);
+
+  // Deleting a message queues its file for removal.
+  await db.query("delete from messages where id=$1", [sent.id]);
+  assert.equal(
+    (
+      await db.query(
+        "select count(*)::int n from media_cleanup_jobs where bucket='chat_media' and path=$1",
+        [voice],
+      )
+    ).rows[0].n,
+    1,
   );
 });

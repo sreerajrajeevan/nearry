@@ -88,7 +88,7 @@ notification key when it asks.
 - Description, keywords and promo text: adapt `docs/play-store-listing.md`
   (keywords ≤ 100 characters, e.g. `plans,meetup,nearby,friends,sports,events,offers,local,activities,games`).
 - After merging this branch, re-export the website legal pages
-  (`npm run legal:export`) so getnearry.com/privacy.html shows the 12 December 2026 text.
+  (`npm run legal:export`) so getnearry.com/privacy.html shows the 13 December 2026 text.
 
 ## 7. App Privacy ("nutrition label")
 

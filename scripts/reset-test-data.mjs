@@ -60,6 +60,8 @@ const KEEP_TABLES = [
   "spatial_ref_sys",
   // The offensive-words list is configuration, not test data.
   "blocked_terms",
+  // App release settings are configuration, not test data.
+  "app_release_config",
 ];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const quote = (s) => `'${s.replaceAll("'", "''")}'`;
