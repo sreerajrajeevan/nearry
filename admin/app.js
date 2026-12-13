@@ -3,6 +3,7 @@ const config = window.NEARRY_ADMIN_CONFIG;
 const $ = (id) => document.getElementById(id);
 const NAV = [
   ["overview", "Overview", "Your operations at a glance"],
+  ["locations", "User locations", "Registered users by their chosen area"],
   [
     "business",
     "Business reviews",
@@ -216,10 +217,13 @@ async function load() {
     if (run !== revision || !session) return;
     currentRows = res.rows || [];
     if (requested === "overview") renderMetrics(res.metrics);
+    else if (requested === "locations") renderLocations(res.locations);
     else if (requested === "operations") renderOperations(res.operations);
     else renderTable(currentRows, requested);
     $("pagination").hidden =
-      requested === "overview" || requested === "operations";
+      requested === "overview" ||
+      requested === "operations" ||
+      requested === "locations";
     $("page-label").textContent = "Page " + (1 + page / 25);
     $("previous").disabled = page === 0;
     $("next").disabled = !res.hasMore || page >= 5000;
@@ -262,6 +266,60 @@ function action(label, row, kind) {
     safe(label) +
     "</button>"
   );
+}
+function renderLocations(data) {
+  const d = data || {},
+    rows = d.rows || [];
+  const tiles = [
+    ["Registered users", d.totalUsers || 0],
+    ["Area available", d.locatedUsers || 0],
+    ["Location not set", d.unknownUsers || 0],
+  ];
+  $("content").innerHTML =
+    '<div class="cards">' +
+    tiles
+      .map(
+        ([label, value]) =>
+          '<div class="metric"><span>' +
+          safe(label) +
+          "</span><strong>" +
+          safe(value) +
+          "</strong></div>",
+      )
+      .join("") +
+    '</div><section class="panel location-panel"><h2>Users by area</h2><p>Account counts, not installs. Areas come from a personal account’s chosen onboarding area or a business’s saved area. They are not live GPS locations. Personal areas expire after 30 days; missing or expired areas are counted as “Location not set”. Accounts awaiting deletion are excluded.</p><p>Showing ' +
+    safe(rows.length) +
+    " of " +
+    safe(d.areaCount || 0) +
+    " areas, largest first. New users means accounts created in the last 7 or 30 days.</p>" +
+    table(
+      [
+        "Area",
+        "Users",
+        "Personal",
+        "Business",
+        "Profile complete",
+        "New · 7 days",
+        "New · 30 days",
+      ],
+      rows.map(
+        (r) =>
+          "<tr>" +
+          [
+            r.area,
+            r.users,
+            r.personal,
+            r.business,
+            r.completed,
+            r.new7,
+            r.new30,
+          ]
+            .map(textCell)
+            .join("") +
+          "</tr>",
+      ),
+    ) +
+    "</section>";
 }
 function renderMetrics(m) {
   const items = [
