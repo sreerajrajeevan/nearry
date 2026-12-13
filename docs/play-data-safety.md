@@ -24,8 +24,9 @@ that assessment. Do not simply answer “No data collected” or “No data shar
 Check whether bookings/reservations with prices fall under **Purchase history**
 for the actual offering. The absence of an in-app payment SDK alone does not
 settle that answer. There is no payment-card, bank-account, phone-number,
-contacts, microphone, background-location, advertising or cross-app
-tracking feature in the reviewed code. Recheck the final dependency manifest.
+contacts, background-location, advertising or cross-app tracking
+feature in the reviewed code. The microphone is used only to record voice
+messages the user chooses to send. Recheck the final dependency manifest.
 Provider operational logs may involve diagnostics and additional metadata;
 confirm their actual collection/retention rather than declaring them absent.
 
