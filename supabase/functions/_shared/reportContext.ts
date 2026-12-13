@@ -132,6 +132,21 @@ async function names(db: Db, ids: string[]) {
 }
 
 type Msg = { id: string; sender_id: string; body: string; created_at: string };
+
+/** A reported photo or voice note, as a 15-minute private link. */
+async function chatMedia(db: Db, m: any) {
+  if (!m.media_path)
+    return { fields: [] as string[][], images: [] as string[] };
+  const { data } = await (db as any).storage
+    .from("chat_media")
+    .createSignedUrl(m.media_path, 900);
+  const url: string | undefined = data?.signedUrl;
+  if (!url)
+    return { fields: [["Attachment", "File no longer available"]], images: [] };
+  return m.media_kind === "image"
+    ? { fields: [], images: [url] }
+    : { fields: [["Voice message (15-minute link)", url]], images: [] };
+}
 async function thread(db: Db, rows: Msg[], reportedId?: string) {
   const who = await names(
     db,
@@ -334,7 +349,9 @@ async function content(
     const m = checked<any>(
       await db
         .from("messages")
-        .select("id,conversation_id,sender_id,body,created_at")
+        .select(
+          "id,conversation_id,sender_id,body,created_at,media_kind,media_path",
+        )
         .eq("id", id)
         .maybeSingle(),
     );
@@ -346,10 +363,11 @@ async function content(
       m,
       "created_at",
     );
+    const media = await chatMedia(db, m);
     return {
       title: "Private chat message",
-      fields: [["Sent", m.created_at]],
-      images: [],
+      fields: [["Sent", m.created_at], ...media.fields],
+      images: media.images,
       messages: await thread(db, rows, m.id),
       messageNote: `The reported message with up to ${MESSAGE_WINDOW} messages either side.`,
     };
@@ -387,7 +405,9 @@ async function content(
     const m = checked<any>(
       await db
         .from("plan_group_messages")
-        .select("id,group_id,sender_id,body,created_at,seq")
+        .select(
+          "id,group_id,sender_id,body,created_at,seq,media_kind,media_path",
+        )
         .eq("id", id)
         .maybeSingle(),
     );
@@ -399,6 +419,7 @@ async function content(
         .eq("id", m.group_id)
         .maybeSingle(),
     );
+    const media = await chatMedia(db, m);
     const rows = await around(
       db,
       "plan_group_messages",
@@ -408,8 +429,8 @@ async function content(
     );
     return {
       title: `Group chat message${group?.name ? ` in “${group.name}”` : ""}`,
-      fields: [["Sent", m.created_at]],
-      images: [],
+      fields: [["Sent", m.created_at], ...media.fields],
+      images: media.images,
       messages: await thread(db, rows, m.id),
       messageNote: `The reported message with up to ${MESSAGE_WINDOW} messages either side.`,
     };
