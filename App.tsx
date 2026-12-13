@@ -25,6 +25,7 @@ import { colors } from "./src/theme";
 import { MotionProvider } from "./src/store/MotionContext";
 import { ToastProvider } from "./src/store/ToastContext";
 import { AppAlertHost } from "./src/components/AppAlertHost";
+import { UpdateGate } from "./src/components/UpdateGate";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
 import { configureDiagnostics } from "./src/services/diagnostics";
 import {
@@ -138,6 +139,7 @@ function App() {
             </AuthProvider>
           </ToastProvider>
           <AppAlertHost />
+          <UpdateGate />
         </MotionProvider>
       </SafeAreaProvider>
     </AppErrorBoundary>

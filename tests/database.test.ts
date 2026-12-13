@@ -8077,3 +8077,34 @@ test("spare tickets: blocked, own, started and over-asking requests are refused"
     asUser(b, (tx) => tx.query("select * from ticket_listings")),
   );
 });
+
+test("app release config: anyone can read the minimum version, nobody can change it", async () => {
+  const read = await asUser(
+    null,
+    (tx) => tx.query("select get_app_release_config('android') c"),
+    "anon",
+  );
+  assert.deepEqual(read.rows[0].c, { min_version_code: 0, message: "" });
+  await assert.rejects(
+    asUser(b, (tx) =>
+      tx.query("update app_release_config set min_version_code=99"),
+    ),
+  );
+  await db.query(
+    "update app_release_config set min_version_code=7, message='Please update' where platform='android'",
+  );
+  const after = await asUser(b, (tx) =>
+    tx.query("select get_app_release_config('android') c"),
+  );
+  assert.deepEqual(after.rows[0].c, {
+    min_version_code: 7,
+    message: "Please update",
+  });
+  assert.deepEqual(
+    (await db.query("select get_app_release_config('windows') c")).rows[0].c,
+    { min_version_code: 0, message: "" },
+  );
+  await db.query(
+    "update app_release_config set min_version_code=0, message='' where platform='android'",
+  );
+});
