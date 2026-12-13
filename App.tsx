@@ -2,7 +2,7 @@ import { CardDistanceProvider } from "./src/store/CardDistanceContext";
 import { UnreadProvider } from "./src/store/UnreadContext";
 import { navigationRef } from "./src/navigation/navigationRef";
 import React, { useEffect, useState } from "react";
-import { View, StyleSheet } from "react-native";
+import { AppState, View, StyleSheet } from "react-native";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -28,6 +28,7 @@ import { AppAlertHost } from "./src/components/AppAlertHost";
 import { UpdateGate } from "./src/components/UpdateGate";
 import { AppErrorBoundary } from "./src/components/AppErrorBoundary";
 import { configureDiagnostics } from "./src/services/diagnostics";
+import { noteAppState } from "./src/services/signInTransport";
 import {
   initMonitoring,
   trackScreen,
@@ -38,6 +39,7 @@ import {
 // Before anything renders, so start-up crashes are caught too.
 initMonitoring();
 configureDiagnostics(reportError);
+AppState.addEventListener("change", noteAppState);
 
 // Hold the native brand artwork until React has laid out its matching launch frame.
 void SplashScreen.preventAutoHideAsync().catch(() => {});

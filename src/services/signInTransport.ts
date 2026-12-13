@@ -2,8 +2,32 @@ import { reportBackendFailure } from "./diagnostics";
 
 // POST is also used for RPC reads. Only these audited, side-effect-free
 // functions can be replayed; never infer safety from an arbitrary RPC name.
-const READ_RPCS = new Set(["get_my_profile", "activity_requests"]);
+// Each one below is a plain SELECT declared `stable` in supabase/migrations.
+const READ_RPCS = new Set([
+  "get_my_profile",
+  "activity_requests",
+  "host_request_page",
+  "unread_counts",
+  "discover_posts",
+  "discover_offers",
+  "plans_for_day",
+]);
 const TRANSIENT_GATEWAY = new Set([502, 503, 504]);
+
+// Android pauses JS timers while the app is in the background, so a deadline
+// armed just before the user switches away fires the moment they come back,
+// even though the request never had a fair chance. Only foreground time
+// counts toward a deadline.
+let foreground = true;
+let resumes = 0;
+/** Feed React Native AppState changes in (wired up in App.tsx). */
+export function noteAppState(state: string) {
+  if (state === "background") foreground = false;
+  else if (state === "active") {
+    if (!foreground) resumes++;
+    foreground = true;
+  }
+}
 /** Bound backend reads/writes so a stalled connection cannot leave buttons busy forever. */
 export function createSignInFetch(
   baseUrl: string,
@@ -47,7 +71,16 @@ export function createSignInFetch(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
+      const arm = (resumesAtArm: number) =>
+        setTimeout(() => {
+          // Backgrounded at some point: restart the clock rather than fail.
+          if (!foreground || resumes !== resumesAtArm) {
+            timer = arm(resumes);
+            return;
+          }
+          expire();
+        }, deadlineMs);
+      const expire = () => {
         reportBackendFailure("timeout");
         // Reject first: a fetch abort may otherwise obscure the useful timeout message.
         reject(
@@ -56,7 +89,8 @@ export function createSignInFetch(
           ),
         );
         controller.abort();
-      }, deadlineMs);
+      };
+      timer = arm(resumes);
     });
     const request = (async () => {
       const send = () => {
