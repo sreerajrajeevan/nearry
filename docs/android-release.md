@@ -4,7 +4,7 @@ The app uses Expo SDK 54 / React Native 0.81, Android target/compile API 36 and 
 
 ## Two separate build paths
 
-- **Phone testing:** the existing GitHub workflow still publishes `app-debug.apk` to the `debug-latest` release. It bundles JavaScript and uses the committed throwaway debug key so test updates install consistently.
+- **Phone testing:** run Actions → "Build Android APK" → Run workflow (it no longer runs on every merge, to save Actions minutes); it publishes `app-debug.apk` to the `debug-latest` release. It bundles JavaScript and uses the committed throwaway debug key so test updates install consistently.
 - **Google Play:** EAS `production` builds an **AAB**, uses a private remote upload key and increments the Android build number remotely. The debug key is removed from the generated release signing configuration. A native build outside EAS is unsigned until you configure private signing. Never upload the shared debug key to EAS or Play.
 
 The old development-client profile was removed because this app does not install `expo-dev-client`. Use the standalone preview APK or the normal Expo development server.
@@ -114,3 +114,17 @@ update app_release_config
 Only raise it after the new version is live on Play for everyone, otherwise
 people are asked to update to a version they can't download yet. Set it back
 to `0` to switch it off. If the check fails (no internet), nobody is blocked.
+
+## GitHub Actions minutes
+
+The repo is private, so GitHub's free plan includes 2,000 Actions minutes a
+month. To stay inside it:
+
+- **Core checks** run once per pull request update (and on merges to main),
+  not again for the branch push; docs-only changes are skipped, and a newer push
+  cancels the older run.
+- **Android release check** (~20 minutes) runs only when a pull request changes
+  native-affecting files: `app.json`, `app.config.js`, `eas.json`,
+  `package.json`/`package-lock.json`, `plugins/`, `modules/`, `assets/`. Run it
+  by hand before a Play release if nothing like that changed.
+- **Build Android APK** (debug test APK) is manual only.

@@ -1,10 +1,8 @@
 name: Build Android APK
 
+# Manual only (Actions -> "Build Android APK" -> Run workflow) to save Actions
+# minutes: building a debug APK on every merge used ~20 minutes each time.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
   workflow_dispatch:
     inputs:
       around_you:
