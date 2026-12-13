@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +13,13 @@ import { LinkedText } from "../LinkedText";
 import { colors } from "../../theme/colors";
 import { weight } from "../../theme/typography";
 import { nameColour, type TimelineItem } from "../../utils/chatTimeline";
+import type { ChatMedia } from "../../utils/chatMedia";
+import {
+  askForMicrophone,
+  ChatPhoto,
+  VoiceNote,
+  VoiceRecorderBar,
+} from "./ChatMedia";
 
 /**
  * Chat surfaces: a white header and input bar around a warm canvas, so the
@@ -56,6 +64,7 @@ type Message = {
   createdAt: string;
   mine: boolean;
   delivery?: "sending" | "failed";
+  media?: ChatMedia;
 };
 
 /**
@@ -123,7 +132,11 @@ export function MessageRow({
             {name}
           </Text>
         )}
-        {emojiOnly ? (
+        {m.media?.kind === "image" ? (
+          <ChatPhoto media={m.media} onLongPress={onLongPress} />
+        ) : m.media?.kind === "voice" ? (
+          <VoiceNote media={m.media} mine={m.mine} />
+        ) : emojiOnly ? (
           <Text style={styles.emoji}>{m.body}</Text>
         ) : (
           <LinkedText style={styles.body} linkStyle={styles.link}>
@@ -230,7 +243,15 @@ export function ChatComposer({
   sendLabel,
   bottomInset,
   inputRef,
+  onAttach,
+  onVoice,
+  onMediaError,
 }: {
+  /** Shows a paperclip, e.g. to send a ticket photo. */
+  onAttach?: () => void;
+  /** Enables the microphone when the box is empty. */
+  onVoice?: (uri: string, durationMs: number) => void;
+  onMediaError?: (message: string) => void;
   inputRef?: React.Ref<TextInput>;
   value: string;
   onChangeText: (text: string) => void;
@@ -242,8 +263,45 @@ export function ChatComposer({
   bottomInset: number;
 }) {
   const ready = !!value.trim() && !disabled;
+  const [recording, setRecording] = useState(false);
+  const voiceReady =
+    !!onVoice && !value.trim() && !disabled && Platform.OS !== "web";
+  if (recording && onVoice)
+    return (
+      <View style={[styles.composer, { paddingBottom: bottomInset }]}>
+        <VoiceRecorderBar
+          onCancel={() => setRecording(false)}
+          onDone={(uri, ms) => {
+            setRecording(false);
+            onVoice(uri, ms);
+          }}
+          onError={(message) => {
+            setRecording(false);
+            onMediaError?.(message);
+          }}
+        />
+      </View>
+    );
+  const startVoice = async () => {
+    if (!(await askForMicrophone()))
+      return onMediaError?.(
+        "Allow microphone access in Settings to send voice messages.",
+      );
+    setRecording(true);
+  };
   return (
     <View style={[styles.composer, { paddingBottom: bottomInset }]}>
+      {onAttach && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Send a photo, like the ticket QR"
+          disabled={disabled}
+          onPress={onAttach}
+          style={styles.attach}
+        >
+          <Icon name="paperclip" size={21} color={colors.text} />
+        </TouchableOpacity>
+      )}
       <TextInput
         ref={inputRef}
         accessibilityLabel={label}
@@ -257,25 +315,42 @@ export function ChatComposer({
         placeholder={placeholder}
         placeholderTextColor={colors.textDim}
       />
-      <TouchableOpacity
-        accessibilityRole="button"
-        accessibilityLabel={sendLabel}
-        accessibilityState={{ disabled: !ready }}
-        disabled={!ready}
-        onPress={onSend}
-        style={[styles.send, ready ? styles.sendReady : styles.sendIdle]}
-      >
-        <Icon
-          name="arrow-up"
-          size={22}
-          color={ready ? colors.onAmber : colors.textDim}
-        />
-      </TouchableOpacity>
+      {voiceReady ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="Record a voice message"
+          onPress={() => void startVoice()}
+          style={[styles.send, styles.sendReady]}
+        >
+          <Icon name="mic" size={21} color={colors.onAmber} />
+        </TouchableOpacity>
+      ) : (
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={sendLabel}
+          accessibilityState={{ disabled: !ready }}
+          disabled={!ready}
+          onPress={onSend}
+          style={[styles.send, ready ? styles.sendReady : styles.sendIdle]}
+        >
+          <Icon
+            name="arrow-up"
+            size={22}
+            color={ready ? colors.onAmber : colors.textDim}
+          />
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  attach: {
+    width: 40,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   dayRow: { alignItems: "center", marginTop: 16, marginBottom: 4 },
   dayChip: {
     fontSize: 11,

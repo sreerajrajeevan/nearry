@@ -1,4 +1,5 @@
 import { assertLive } from "./demoGuard";
+import { mediaFromRow, type ChatMedia } from "../utils/chatMedia";
 import { isDemoMode, requireSupabase } from "./supabase";
 import { mockPosts } from "../data/mock";
 import {
@@ -38,11 +39,15 @@ export type PlanGroupMessage = {
   body: string;
   createdAt: string;
   mine: boolean;
+  media?: ChatMedia;
 };
 const names = new Map<string, string>(),
   demoMessages = new Map<string, PlanGroupMessage[]>(),
   read = new Map<string, number>();
-const message = (row: any, userId: string): PlanGroupMessage => ({
+export const toPlanGroupMessage = (
+  row: any,
+  userId: string,
+): PlanGroupMessage => ({
   id: row.id,
   clientKey: row.client_key ?? undefined,
   seq: Number(row.seq),
@@ -51,6 +56,7 @@ const message = (row: any, userId: string): PlanGroupMessage => ({
   body: row.body,
   createdAt: row.created_at,
   mine: row.sender_id === userId,
+  media: mediaFromRow(row),
 });
 async function rpc(name: string, params?: Record<string, unknown>) {
   const controller = new AbortController();
@@ -187,7 +193,7 @@ export async function listPlanGroupMessages(
   if (beforeSeq != null) query = query.lt("seq", beforeSeq);
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []).reverse().map((row) => message(row, myId));
+  return (data ?? []).reverse().map((row) => toPlanGroupMessage(row, myId));
 }
 /** A short sample conversation so the demo chat isn't empty. */
 function seedDemoChat(group: PlanGroup, myId: string) {
@@ -289,7 +295,7 @@ export async function sendPlanGroupMessage(
     demoMessages.set(id, all);
     return m;
   }
-  return message(
+  return toPlanGroupMessage(
     await rpc("send_plan_group_message", {
       p_group_id: id,
       p_body: body.trim(),

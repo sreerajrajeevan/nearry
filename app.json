@@ -15,7 +15,6 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
@@ -35,17 +34,22 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Nearry to access a photo you choose for a post, profile or business.",
-          "cameraPermission": "Allow Nearry to take a private selfie for optional profile verification.",
-          "microphonePermission": false
+          "cameraPermission": "Nearry uses the camera when you take an optional verification selfie, scan a customer's booking pass or photograph a ticket to send in chat.",
+          "microphonePermission": "Nearry uses the microphone only while you record a voice message to send in a chat."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Nearry to use the camera for an optional verification selfie or to scan customers' booking passes.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false,
+          "cameraPermission": "Nearry uses the camera when you take an optional verification selfie, scan a customer's booking pass or photograph a ticket to send in chat.",
+          "microphonePermission": "Nearry uses the microphone only while you record a voice message to send in a chat.",
           "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Nearry uses the microphone only while you record a voice message to send in a chat."
         }
       ],
       [

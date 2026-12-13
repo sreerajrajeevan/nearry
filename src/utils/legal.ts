@@ -1,7 +1,8 @@
 export type LegalPage = "privacy" | "terms" | "child-safety";
 export const POLICY_VERSION = "2026-10-19";
 export function legalUpdated(page: LegalPage): string {
-  return page === "terms" ? "19 October 2026" : "24 November 2026";
+  if (page === "terms") return "19 October 2026";
+  return page === "privacy" ? "13 December 2026" : "24 November 2026";
 }
 export function legalTitle(page: LegalPage): string {
   return page === "privacy"
@@ -89,7 +90,7 @@ export function legalSections(
     },
     {
       title: "Account and activity data",
-      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google sign-in provides identity information through Supabase Auth. We do not ask for a phone number or store a Google password. Posts, uploads, requests, bookings, chat messages, reports, blocks and notification read states are stored to operate those features.",
+      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google sign-in provides identity information through Supabase Auth. We do not ask for a phone number or store a Google password. Posts, uploads, requests, bookings, chat messages (including voice messages you record and photos you send in spare-tickets chats), reports, blocks and notification read states are stored to operate those features. The microphone is used only while you record a voice message.",
     },
     {
       title: "Location and permissions",
@@ -105,7 +106,7 @@ export function legalSections(
     },
     {
       title: "What others can see",
-      body: "Your public profile fields, posts, offers, venue details and uploaded public photos can be viewed by other users. Public images can also be accessed by anyone with their URL, so do not upload private documents as post or profile photos. Participants in an authorised conversation see its messages. Only the Nearry review team receives business-verification documents and report evidence. A reported person cannot see who reported them.",
+      body: "Your public profile fields, posts, offers, venue details and uploaded public photos can be viewed by other users. Public images can also be accessed by anyone with their URL, so do not upload private documents as post or profile photos. Participants in an authorised conversation see its messages, voice messages and photos; these files are private and opened through short-lived links. Only the Nearry review team receives business-verification documents and report evidence. A reported person cannot see who reported them.",
     },
     {
       title: "How and why data is used",
