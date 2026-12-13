@@ -1,8 +1,21 @@
+import type { ChatMedia, ChatMediaKind } from "./chatMedia";
+import { mediaLabel } from "./chatMedia";
+
+/** A voice note or photo still on this phone. */
+export type OutgoingMedia = {
+  kind: ChatMediaKind;
+  uri: string;
+  durationMs?: number;
+};
+
 export type OutgoingMessage = {
   id: string;
   body: string;
   createdAt: string;
   delivery: "sending" | "failed";
+  /** Shown from the local file until the server copy arrives. */
+  media?: ChatMedia;
+  outgoingMedia?: OutgoingMedia;
 };
 
 /** Realtime can confirm a send before its HTTP response arrives. */
@@ -27,8 +40,8 @@ export class ChatOutbox {
   private publish() {
     this.changed([...this.items]);
   }
-  add(id: string, body: string) {
-    const trimmed = body.trim();
+  add(id: string, body: string, media?: OutgoingMedia) {
+    const trimmed = media ? mediaLabel(media.kind) : body.trim();
     if (
       !trimmed ||
       trimmed.length > 2000 ||
@@ -42,6 +55,17 @@ export class ChatOutbox {
         body: trimmed,
         createdAt: new Date().toISOString(),
         delivery: "sending",
+        ...(media
+          ? {
+              outgoingMedia: media,
+              media: {
+                kind: media.kind,
+                path: media.uri,
+                durationMs: media.durationMs,
+                local: true,
+              },
+            }
+          : {}),
       },
     ];
     this.publish();
@@ -49,7 +73,11 @@ export class ChatOutbox {
   }
   async send(
     id: string,
-    deliver: (body: string, key: string) => Promise<void>,
+    deliver: (
+      body: string,
+      key: string,
+      media?: OutgoingMedia,
+    ) => Promise<void>,
   ) {
     const item = this.items.find((m) => m.id === id);
     if (!item || this.active.has(id)) return;
@@ -59,7 +87,7 @@ export class ChatOutbox {
     );
     this.publish();
     try {
-      await deliver(item.body, id);
+      await deliver(item.body, id, item.outgoingMedia);
       this.items = this.items.filter((m) => m.id !== id);
     } catch {
       this.items = this.items.map((m) =>

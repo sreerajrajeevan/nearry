@@ -1,4 +1,5 @@
 import { unconfirmedMessages } from "../../utils/chatOutbox";
+import { sendGroupVoice } from "../../services/chatMedia";
 import { useChatOutbox } from "../../hooks/useChatOutbox";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -32,6 +33,7 @@ import {
   markPlanGroupRead,
   renamePlanGroup,
   sendPlanGroupMessage,
+  toPlanGroupMessage,
   subscribeToPlanGroup,
   PlanGroup,
   PlanGroupMessage,
@@ -228,8 +230,13 @@ export function PlanGroupScreen({ route, navigation }: Props) {
   const deliver = (id: string) => {
     if (!group || group.cancelled) return;
     const room = roomKey;
-    void outbox.deliver(id, async (body, key) => {
-      const message = await sendPlanGroupMessage(group.id, myId, body, key);
+    void outbox.deliver(id, async (body, key, media) => {
+      const message = media
+        ? toPlanGroupMessage(
+            await sendGroupVoice(group.id, myId, media, key),
+            myId,
+          )
+        : await sendPlanGroupMessage(group.id, myId, body, key);
       if (currentRoom.current !== room) return;
       ++generation.current;
       setMessages((current) =>
@@ -246,6 +253,13 @@ export function PlanGroupScreen({ route, navigation }: Props) {
     if (!id) return;
     draftRef.current = "";
     setDraft("");
+    stick.current = true;
+    deliver(id);
+  };
+  const sendVoice = (uri: string, durationMs: number) => {
+    if (!group || group.cancelled) return;
+    const id = outbox.enqueue("", { kind: "voice", uri, durationMs });
+    if (!id) return;
     stick.current = true;
     deliver(id);
   };
@@ -525,6 +539,8 @@ export function PlanGroupScreen({ route, navigation }: Props) {
             placeholder="Message your group…"
             label="Group message"
             sendLabel="Send group message"
+            onVoice={sendVoice}
+            onMediaError={(message) => Alert.alert("Voice message", message)}
             bottomInset={keyboard ? 8 : Math.max(insets.bottom, 8)}
           />
         )}

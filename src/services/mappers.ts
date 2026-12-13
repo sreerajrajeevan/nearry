@@ -1,4 +1,5 @@
 import type { PlanDetails } from "../utils/planComposer";
+import { mediaFromRow, type ChatMedia } from "../utils/chatMedia";
 import {
   PostLocation,
   validPostLocation,
@@ -522,6 +523,9 @@ export type DbMessage = {
   body: string;
   created_at: string;
   sender?: { display_name: string } | null;
+  media_kind?: string | null;
+  media_path?: string | null;
+  media_duration_ms?: number | null;
 };
 
 export type ChatMessage = {
@@ -533,6 +537,8 @@ export type ChatMessage = {
   body: string;
   createdAt: string;
   mine: boolean;
+  /** Voice note, or a photo in a spare-tickets chat. */
+  media?: ChatMedia;
 };
 
 export function toChatMessage(row: DbMessage, myId: string): ChatMessage {
@@ -545,6 +551,7 @@ export function toChatMessage(row: DbMessage, myId: string): ChatMessage {
     body: row.body,
     createdAt: row.created_at,
     mine: row.sender_id === myId,
+    media: mediaFromRow(row),
   };
 }
 

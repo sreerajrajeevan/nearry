@@ -1,5 +1,7 @@
 import { unconfirmedMessages } from "../../utils/chatOutbox";
 import { PAY_AFTER_TICKET } from "../../utils/tickets";
+import { pickChatPhoto, sendDirectMedia } from "../../services/chatMedia";
+import { Alert } from "../../services/appAlert";
 import { useChatOutbox } from "../../hooks/useChatOutbox";
 import { LoadingState } from "../../components/LoadingState";
 import { ConversationActions } from "../../components/ConversationActions";
@@ -175,8 +177,10 @@ export function ConversationScreen({ route, navigation }: Props) {
     if (!peer?.canMessage) return;
     const target = room.current;
     const targetVisit = visit.current;
-    void outbox.deliver(id, async (body, key) => {
-      const msg = await sendMessage(conversationId, myId, body, key);
+    void outbox.deliver(id, async (body, key, media) => {
+      const msg = media
+        ? await sendDirectMedia(conversationId, myId, media, key)
+        : await sendMessage(conversationId, myId, body, key);
       if (room.current !== target || visit.current !== targetVisit) return;
       ++generation.current;
       setMessages((prev) => mergeMessages(prev, [msg]));
@@ -193,6 +197,39 @@ export function ConversationScreen({ route, navigation }: Props) {
     stickToBottom.current = true;
     deliver(id);
   };
+
+  const sendVoice = (uri: string, durationMs: number) => {
+    if (!peer?.canMessage) return;
+    const id = outbox.enqueue("", { kind: "voice", uri, durationMs });
+    if (!id) return;
+    stickToBottom.current = true;
+    deliver(id);
+  };
+  const sendPhoto = (source: "camera" | "library") =>
+    void pickChatPhoto(source)
+      .then((media) => {
+        if (!media || !peer?.canMessage) return;
+        const id = outbox.enqueue("", media);
+        if (!id) return;
+        stickToBottom.current = true;
+        deliver(id);
+      })
+      .catch((e) =>
+        Alert.alert(
+          "Photo",
+          e instanceof Error ? e.message : "Couldn't add the photo.",
+        ),
+      );
+  const attach = () =>
+    Alert.alert(
+      "Send a photo",
+      "For example the ticket QR or a payment screenshot.",
+      [
+        { text: "Choose from gallery", onPress: () => sendPhoto("library") },
+        { text: "Take a photo", onPress: () => sendPhoto("camera") },
+        { text: "Cancel", style: "cancel" },
+      ],
+    );
 
   const loadOlder = async () => {
     if (!olderCursor || olderLock.current) return;
@@ -449,6 +486,9 @@ export function ConversationScreen({ route, navigation }: Props) {
           placeholder="Write a message…"
           label="Message"
           sendLabel="Send message"
+          onVoice={sendVoice}
+          onAttach={peer?.kind === "ticket" ? attach : undefined}
+          onMediaError={(message) => Alert.alert("Voice message", message)}
           bottomInset={
             keyboardOpen ? spacing.sm : Math.max(insets.bottom, spacing.sm)
           }
