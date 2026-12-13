@@ -8077,3 +8077,92 @@ test("spare tickets: blocked, own, started and over-asking requests are refused"
     asUser(b, (tx) => tx.query("select * from ticket_listings")),
   );
 });
+
+test("admin user areas aggregate accounts, normalize labels, expire private areas and deny clients", async () => {
+  const before = (await db.query("select admin_console_user_locations() j"))
+    .rows[0].j;
+  const ids = Array.from(
+    { length: 6 },
+    (_, i) => `00000000-0000-0000-0000-00000000740${i}`,
+  );
+  for (const id of ids)
+    await db.query(
+      "insert into auth.users(id,email,raw_user_meta_data) values($1,$2,'{}')",
+      [id, `${id}@test.example`],
+    );
+  const label = "Admin area test 7400";
+  const area = (name: string, at: string) =>
+    JSON.stringify({
+      area: {
+        label: name,
+        acquiredAt: at,
+        latitude: 10,
+        longitude: 76,
+        source: "manual",
+      },
+    });
+  const fresh = new Date(Date.now() - 60_000).toISOString();
+  for (const i of [0, 5])
+    await db.query(
+      "update profiles set onboarding_preferences=$2::jsonb,onboarding_completed=true where id=$1",
+      [ids[i], area(i === 0 ? `  ${label}  ` : label.toUpperCase(), fresh)],
+    );
+  await db.query(
+    "update profiles set created_at=now()-interval '40 days' where id=$1",
+    [ids[5]],
+  );
+  await db.query(
+    "update profiles set account_type='business',business_details=$2::jsonb where id=$1",
+    [ids[1], JSON.stringify({ area: label })],
+  );
+  await db.query(
+    "update profiles set onboarding_preferences=$2::jsonb where id=$1",
+    [
+      ids[2],
+      area(
+        "Expired area 7400",
+        new Date(Date.now() - 31 * 86400000).toISOString(),
+      ),
+    ],
+  );
+  await db.query(
+    "update profiles set onboarding_preferences=$2::jsonb where id=$1",
+    [ids[3], area("Invalid area 7400", "2026-99-99T00:00:00Z")],
+  );
+  await db.query(
+    "update profiles set deletion_requested_at=now(),onboarding_preferences=$2::jsonb where id=$1",
+    [ids[4], area(label, fresh)],
+  );
+  const after = (await db.query("select admin_console_user_locations() j"))
+    .rows[0].j;
+  assert.equal(after.totalUsers, before.totalUsers + 5);
+  assert.equal(after.locatedUsers, before.locatedUsers + 3);
+  assert.equal(after.unknownUsers, before.unknownUsers + 2);
+  const row = after.rows.find(
+    (r: any) => r.area.toLowerCase() === label.toLowerCase(),
+  );
+  assert.equal(row.users, 3);
+  assert.equal(row.personal, 2);
+  assert.equal(row.business, 1);
+  assert.equal(row.new7, 2);
+  assert.equal(row.new30, 2);
+  assert.equal(row.completed, 2);
+  assert(
+    !after.rows.some((r: any) => /^(Expired|Invalid) area 7400/.test(r.area)),
+  );
+  assert(!JSON.stringify(after).includes("latitude"));
+  await assert.rejects(
+    asUser(host, (tx) => tx.query("select admin_console_user_locations()")),
+    /permission denied/,
+  );
+  await assert.rejects(
+    asUser(
+      null,
+      (tx) => tx.query("select admin_console_user_locations()"),
+      "anon",
+    ),
+    /permission denied/,
+  );
+  for (const id of ids)
+    await db.query("delete from auth.users where id=$1", [id]);
+});
