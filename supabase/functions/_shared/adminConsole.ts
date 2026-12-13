@@ -3,10 +3,12 @@ import { MESSAGE_KINDS, reportContext } from "./reportContext.ts";
 type Db = any;
 const SECTIONS = new Set([
   "overview",
+  "locations",
   "business",
   "selfies",
   "reports",
   "users",
+  "business_accounts",
   "plans",
   "offers",
   "bookings",
@@ -51,6 +53,8 @@ function json(body: unknown, status: number, origin: string | null) {
 async function list(db: Db, section: string, offset: number, filter?: string) {
   if (section === "overview")
     return { metrics: checked(await db.rpc("admin_console_overview")) };
+  if (section === "locations")
+    return { locations: checked(await db.rpc("admin_console_user_locations")) };
   if (section === "operations") {
     const [deletions, media, push] = await Promise.all([
       db
@@ -111,6 +115,7 @@ async function list(db: Db, section: string, offset: number, filter?: string) {
     const source: Record<string, string> = {
       reports: "content_reports",
       users: "profiles",
+      business_accounts: "profiles",
       plans: "posts",
       offers: "offers",
       bookings: "bookings",
@@ -118,11 +123,15 @@ async function list(db: Db, section: string, offset: number, filter?: string) {
     };
     let q = db
       .from(source[section])
-      .select(columns[section])
+      .select(columns[section === "business_accounts" ? "users" : section])
       .order("created_at", { ascending: false })
       .order("id", { ascending: false });
     if (section === "reports") q = q.eq("status", "open");
-    if (section === "users") {
+    if (section === "users" || section === "business_accounts") {
+      q = q.eq(
+        "account_type",
+        section === "business_accounts" ? "business" : "personal",
+      );
       if (filter === "suspended") q = q.not("suspended_at", "is", null);
       else if (filter === "deletion")
         q = q.not("deletion_requested_at", "is", null);
@@ -409,7 +418,11 @@ export function createAdminConsoleHandler(
         )
           return json({ error: "Invalid filter" }, 400, origin);
         const rows = await list(db, payload.section, offset, filter);
-        if (["accounts", "business", "selfies"].includes(payload.section))
+        if (
+          ["users", "business_accounts", "business", "selfies"].includes(
+            payload.section,
+          )
+        )
           checked(
             await db.from("admin_console_audit").insert({
               actor_id: user.id,
