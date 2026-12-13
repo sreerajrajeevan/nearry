@@ -85,3 +85,32 @@ Reference: [Expo SDK 54 changes](https://expo.dev/changelog/sdk-54), [EAS Androi
 **Selfie release gate:** deploy 00030, configure a staffed human review process
 and cleanup worker, and test CAMERA permission, private Storage access, manual
 approval, badge revocation on profile photo change and account deletion.
+
+## Update prompts
+
+From this build on, Nearry tells people about new versions in two ways.
+
+**Everyday (nothing to do):** when a newer version is live on Google Play,
+opening Nearry shows Google Play's own "Update available" prompt. If they tap
+Update, it downloads in the background while they keep using the app, then
+restarts into the new version. The prompt shows at most once every 3 days.
+Play can take a few hours to a day after a release before it offers the
+update, and the prompt only works for installs that came from Google Play
+(not test APKs).
+
+**Emergency (force everyone to update):** if a release is broken, set the
+minimum build number in Supabase. Every Android build below it shows a
+full-screen "Time to update Nearry" screen that can't be closed until they
+update. Run this in the Supabase SQL editor (or ask Claude to do it):
+
+```sql
+update app_release_config
+   set min_version_code = 42,              -- the versionCode people must have
+       message = 'This update fixes a problem with chat. Please update to continue.',
+       updated_at = now()
+ where platform = 'android';
+```
+
+Only raise it after the new version is live on Play for everyone, otherwise
+people are asked to update to a version they can't download yet. Set it back
+to `0` to switch it off. If the check fails (no internet), nobody is blocked.
