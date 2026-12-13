@@ -251,6 +251,7 @@ test("admin: status permits MFA setup, every private operation requires a verifi
   assert.equal(r.headers.get("Cache-Control"), "no-store");
   for (const payload of [
     { action: "list", section: "overview" },
+    { action: "list", section: "locations" },
     { action: "proof", id: review },
     {
       action: "decide",
@@ -841,5 +842,43 @@ test("admin: account and proof reads are audited and fail closed when the audit 
       body,
       /signedUrl|proof.jpg|cafe-owner@example.com|audit unavailable/,
     );
+  }
+});
+
+test("admin: location aggregates use a service RPC and remain behind membership/MFA", async () => {
+  const f = fixture();
+  const response = await f.handler(
+    req({ action: "list", section: "locations" }),
+  );
+  assert.equal(response.status, 200);
+  assert(f.calls.some((c) => c.rpc === "admin_console_user_locations"));
+  for (const settings of [{ member: false }, { aal: "aal1" }]) {
+    const denied = fixture(settings);
+    assert.equal(
+      (await denied.handler(req({ action: "list", section: "locations" })))
+        .status,
+      403,
+    );
+    assert(!denied.calls.some((c) => c.rpc === "admin_console_user_locations"));
+  }
+});
+
+test("admin: personal and business account queries filter roles before pagination", async () => {
+  for (const [section, role] of [
+    ["users", "personal"],
+    ["business_accounts", "business"],
+  ]) {
+    const f = fixture();
+    const response = await f.handler(
+      req({ action: "list", section, filter: "suspended" }),
+    );
+    assert.equal(response.status, 200);
+    const query = f.calls.find(
+      (c) => c.table === "profiles" && c.select?.includes("account_type"),
+    );
+    assert(query, "queries profile rows");
+    assert(f.calls.some((c) => c.rpc === undefined));
+    assert.equal(query.account_type, role);
+    assert(query.range);
   }
 });
