@@ -7824,7 +7824,6 @@ revoke all on function get_app_release_config(text) from public;
 grant execute on function get_app_release_config(text) to anon, authenticated;
 
 
-
 -- 00076_admin_user_locations.sql
 -- Aggregate chosen account areas for the MFA-protected admin API only.
 -- These are registered accounts, not Play installs or live GPS locations.
