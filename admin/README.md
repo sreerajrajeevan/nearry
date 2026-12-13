@@ -96,3 +96,7 @@ sign-in; QA does not impersonate that account or approve real businesses.
 ## Optional selfie reviews
 
 Migration 00030 adds **Selfie reviews** and a pending count on Overview. Load both comparison images, confirm manual review, then mark checked or request another selfie with a useful reason. Decisions are tied to the exact submission ID and audited. Changing the avatar or cancelling a submission invalidates the review. Do not interpret this as identity, age or certified liveness verification. See [retention and release checks](../docs/personal-selfie-verification.md).
+
+## User locations
+
+Apply migration `00074_admin_user_locations.sql`, redeploy `admin-console`, and rebuild the dashboard. User locations lists the top 100 saved areas by registered account count, split into Personal, Business, completed profiles and new accounts over 7/30 days. Case and whitespace variants are grouped. Missing/expired personal areas have their own total, and accounts awaiting deletion are excluded. Personal areas follow the existing 30-day expiry; invalid acquisition dates are ignored. Business areas use the saved business profile. This is not a live location tracker or a city install report: no new telemetry, reverse geocoding or coordinates are exposed. Different neighbourhood labels remain separate rather than guessing their city. The aggregate RPC is executable only by the service role behind the existing admin allowlist and MFA checks.
