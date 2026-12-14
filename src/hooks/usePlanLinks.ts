@@ -6,6 +6,7 @@ import { useAuth } from "../store/AuthContext";
 import { newPlanVenueFromLink, planIdFromLink } from "../utils/shareLink";
 import { parseDeferredPlan, DeferredPlan } from "../utils/deferredPlan";
 import { Alert } from "../services/appAlert";
+import { installReferrerLink } from "../services/installReferrer";
 const KEY = "nearry.deferredPlan.v1";
 /** Capture before login, then consume only once the personal navigator exists. */
 export function usePlanLinks() {
@@ -109,6 +110,9 @@ export function usePlanLinks() {
       if (id) persist(pending.current);
       else if (raw && !saved) persist(null);
       go.current();
+      // First launch after installing from a shared link: open that plan.
+      if (!id && !venue && !saved)
+        void installReferrerLink().then((link) => link && capture(link));
     });
     const link = Linking.addEventListener("url", ({ url }) => capture(url));
     const stop = navigationRef.addListener("state", () => go.current());

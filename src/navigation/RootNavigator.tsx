@@ -16,6 +16,7 @@ import { usePushSetup } from "../hooks/useUnreadCounts";
 import { LoadingState } from "../components/LoadingState";
 import { WelcomeScreen } from "../screens/WelcomeScreen";
 import { usePlanLinks } from "../hooks/usePlanLinks";
+import { useReviewPrompt } from "../hooks/useReviewPrompt";
 import { setMonitoringAccount } from "../services/monitoring";
 import { NotificationPrompt } from "../components/NotificationPrompt";
 import { DemoFrame } from "../components/DemoBar";
@@ -62,6 +63,7 @@ export function RootNavigator() {
   usePushSetup();
 
   usePlanLinks();
+  useReviewPrompt();
   const crashTag = profile?.accountType ?? null;
   useEffect(() => setMonitoringAccount(crashTag), [crashTag]);
   const shownRoleMismatch = useRef<typeof roleMismatch>(null);

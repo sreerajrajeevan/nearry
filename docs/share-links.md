@@ -40,3 +40,15 @@ the page falls back to the Play Store.
 
 Later, with your own domain, Android App Links can make the https link open
 the app directly, without the page.
+
+## Link previews and new installs
+
+- `open.html` (getnearry.com) carries Open Graph tags and `og-plan.png`, so
+  WhatsApp, Instagram and other apps show a Nearry card ("Join this plan on
+  Nearry") for a shared link. The plan's own photo would need a server-side
+  page (for example a Cloudflare Worker on getnearry.com); not done yet.
+- The page's Google Play links add an install referrer
+  (`nearry_plan=<id>` or `nearry_newplan=<venue id>`). On the first launch
+  after installing from such a link, the Android app reads it once
+  (`src/services/installReferrer.ts`) and opens the shared plan (or the new-plan
+  screen) after sign-up, the same way a tapped link would.

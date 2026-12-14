@@ -74,3 +74,37 @@ export function newPlanVenueFromLink(
   }
   return PLAN_ID.test(id) ? id : null;
 }
+
+/**
+ * Play passes the shared link's referrer through the install
+ * ("nearry_plan=<id>" or "nearry_newplan=<venue id>"). Turns it back into the
+ * app link it stood for, so a brand-new user still lands on the shared plan.
+ */
+export function linkFromInstallReferrer(
+  referrer: string | null | undefined,
+): string | null {
+  if (!referrer) return null;
+  // Some installs report the referrer still URL-encoded.
+  if (!referrer.includes("=") && /%3D/i.test(referrer)) {
+    try {
+      referrer = decodeURIComponent(referrer);
+    } catch {
+      return null;
+    }
+  }
+  for (const part of referrer.split("&")) {
+    const eq = part.indexOf("=");
+    if (eq < 0) continue;
+    let key: string, value: string;
+    try {
+      key = decodeURIComponent(part.slice(0, eq));
+      value = decodeURIComponent(part.slice(eq + 1));
+    } catch {
+      continue;
+    }
+    if (!PLAN_ID.test(value)) continue;
+    if (key === "nearry_plan") return `nearry://plan/${value}`;
+    if (key === "nearry_newplan") return `nearry://new-plan?venue=${value}`;
+  }
+  return null;
+}

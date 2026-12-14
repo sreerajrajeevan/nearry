@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   PLAY_STORE_URL,
+  linkFromInstallReferrer,
   planIdFromLink,
   planShareMessage,
   planShareUrl,
@@ -95,4 +96,28 @@ test("new-plan share URL needs an https base and a clean venue id", async () => 
   assert.equal(newPlanShareUrl("v1", "http://x.test/open.html"), null);
   assert.equal(newPlanShareUrl("v1", ""), null);
   assert.equal(newPlanShareUrl("bad id", "https://x.test/open.html"), null);
+});
+
+test("an install from a shared link opens that plan", () => {
+  assert.equal(
+    linkFromInstallReferrer("nearry_plan=abc-123_X"),
+    "nearry://plan/abc-123_X",
+  );
+  assert.equal(
+    linkFromInstallReferrer("utm_source=x&nearry_newplan=ven1"),
+    "nearry://new-plan?venue=ven1",
+  );
+  assert.equal(
+    linkFromInstallReferrer("nearry_plan%3Dabc"),
+    "nearry://plan/abc",
+  );
+  assert.equal(
+    linkFromInstallReferrer("utm_source=google-play&utm_medium=organic"),
+    null,
+  );
+  assert.equal(linkFromInstallReferrer("nearry_plan=../../x"), null);
+  assert.equal(linkFromInstallReferrer("nearry_plan=%E0%A4%A"), null);
+  assert.equal(linkFromInstallReferrer(""), null);
+  assert.equal(linkFromInstallReferrer(null), null);
+  assert.equal(planIdFromLink(linkFromInstallReferrer("nearry_plan=p1")), "p1");
 });
