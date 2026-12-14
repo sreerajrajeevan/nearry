@@ -49,6 +49,10 @@ jobs:
       # which only ever serves test ads.
       ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      # Where source maps go (not secret). With SENTRY_AUTH_TOKEN set, the build
+      # uploads them so Sentry shows readable stack traces.
+      SENTRY_ORG: nearry
+      SENTRY_PROJECT: nearry-app
       # Production uploads must pass the stricter public-release checks.
       NEARRY_PUBLIC_RELEASE: ${{ inputs.track == 'production' && 'true' || 'false' }}
     steps:
