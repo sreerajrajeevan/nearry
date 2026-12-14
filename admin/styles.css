@@ -678,3 +678,44 @@ details.snapshot summary {
   max-width: 78ch;
   line-height: 1.6;
 }
+.ads-panel p {
+  color: var(--muted);
+  max-width: 78ch;
+  line-height: 1.6;
+}
+.ads-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.ads-row {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(260px, 2fr) auto;
+  gap: 16px;
+  align-items: end;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.ads-state p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.ads-on {
+  background: #d9f2dc;
+  color: #146c2e;
+}
+.ads-unit {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ads-unit input {
+  font-weight: 400;
+}
+@media (max-width: 760px) {
+  .ads-row {
+    grid-template-columns: 1fr;
+  }
+}

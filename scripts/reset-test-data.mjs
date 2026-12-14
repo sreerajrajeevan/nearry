@@ -60,6 +60,7 @@ const KEEP_TABLES = [
   "spatial_ref_sys",
   // App release settings are configuration, not test data.
   "app_release_config",
+  "app_ad_settings",
 ];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const quote = (s) => `'${s.replaceAll("'", "''")}'`;

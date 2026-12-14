@@ -17,6 +17,9 @@ import {
   type OfferCategory,
 } from "../../utils/offerDiscovery";
 import { colors, typography, weight } from "../../theme";
+import { FeedAd } from "../../components/ads/FeedAd";
+import { useAds } from "../../store/AdsContext";
+import { adAfter } from "../../utils/ads";
 export function AllOffersScreen({
   route,
   navigation,
@@ -24,6 +27,7 @@ export function AllOffersScreen({
   const { venueIds, area } = route.params ?? {},
     distances = new Map(route.params?.distances ?? []);
   const [category, setCategory] = useState<OfferCategory>("all");
+  const ads = useAds();
   const pages = usePagedQuery(
     "offers:" + JSON.stringify([venueIds, area, category]),
     (cursor) => listOffersPage({ venueIds, nearby: area, category }, cursor),
@@ -98,6 +102,7 @@ export function AllOffersScreen({
                 navigation.navigate("OfferDetails", { offerId: o.id })
               }
             />
+            {adAfter(ads, "offers", index) && <FeedAd unitId={ads.unitId} />}
           </EnterView>
         )}
         ListFooterComponent={

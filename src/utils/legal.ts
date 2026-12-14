@@ -2,7 +2,7 @@ export type LegalPage = "privacy" | "terms" | "child-safety";
 export const POLICY_VERSION = "2026-10-19";
 export function legalUpdated(page: LegalPage): string {
   if (page === "terms") return "19 October 2026";
-  return page === "privacy" ? "13 December 2026" : "24 November 2026";
+  return page === "privacy" ? "14 December 2026" : "24 November 2026";
 }
 export function legalTitle(page: LegalPage): string {
   return page === "privacy"
@@ -110,7 +110,11 @@ export function legalSections(
     },
     {
       title: "How and why data is used",
-      body: "We use data to authenticate you, show relevant activity, manage requests and bookings, deliver messages and notifications, review businesses, moderate abuse and investigate technical problems. Operational logs may contain request metadata needed for security and reliability. The current app has no advertising or cross-app tracking SDK and does not sell your personal data.",
+      body: "We use data to authenticate you, show relevant activity, manage requests and bookings, deliver messages and notifications, review businesses, moderate abuse and investigate technical problems. Operational logs may contain request metadata needed for security and reliability. Nearry does not sell your personal data.",
+    },
+    {
+      title: "Ads",
+      body: "Nearry may show ads from Google AdMob, marked \"Ad\", between plans and offers. Business accounts and chats never show ads. When ads are shown, Google may collect your device's advertising ID, approximate location from your IP address and how you interact with ads, to show, measure and limit them, as described in Google's privacy policy (policies.google.com/technologies/partner-sites). Where the law requires it, for example in the EEA and UK, Nearry asks for your consent first, and you can change it any time under Safety & privacy. You can reset or delete your advertising ID in your phone's settings.",
     },
     {
       title: "Crash reports",

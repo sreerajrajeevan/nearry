@@ -64,7 +64,8 @@ Do not use an imaginary mockup as evidence of a shipped screen.
 - Public privacy, account-deletion and child-safety standards URLs.
 - App category/tags and distribution countries. Social is a reasonable candidate
   based on the community features; confirm the category in Play Console.
-- Ads declaration: the reviewed code has no advertising SDK or in-app ads.
+- Ads declaration: **Contains ads: Yes** (Google AdMob native ads between plans
+  and offers; off until switched on in the admin console).
 - Target audience: current signup and terms are for ages 18 and over.
 - Content-rating answers based on actual user-generated content and chat.
 - Child-safety contact and an operational process for reviewing reports and
