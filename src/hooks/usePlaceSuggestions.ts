@@ -3,6 +3,20 @@ import { useIsFocused } from "@react-navigation/native";
 import * as Crypto from "expo-crypto";
 import { searchPlaces, PlaceSuggestion, PlaceBias } from "../services/places";
 
+// Recent answers, so going back over the same letters is instant and free.
+const recent = new Map<string, PlaceSuggestion[]>();
+const recentKey = (text: string, bias?: PlaceBias | null) =>
+  [
+    text.toLowerCase(),
+    bias ? bias.latitude.toFixed(2) : "",
+    bias ? bias.longitude.toFixed(2) : "",
+  ].join("|");
+function remember(key: string, places: PlaceSuggestion[]) {
+  recent.delete(key);
+  recent.set(key, places);
+  if (recent.size > 50) recent.delete(recent.keys().next().value!);
+}
+
 export function usePlaceSuggestions(
   query: string,
   bias?: PlaceBias | null,
@@ -31,6 +45,14 @@ export function usePlaceSuggestions(
         controller.abort();
       };
     }
+    const key = recentKey(text, bias);
+    const known = recent.get(key);
+    if (known) {
+      setPlaces(known);
+      return () => {
+        active = false;
+      };
+    }
     if (!session.current || Date.now() - session.current.created > 150000)
       session.current = { token: Crypto.randomUUID(), created: Date.now() };
     const sessionToken = session.current.token;
@@ -55,6 +77,7 @@ export function usePlaceSuggestions(
           if (!active) return;
           results = await search();
         }
+        if (results) remember(key, results);
         if (active) setPlaces(results);
       } catch (e) {
         if (active)
@@ -64,7 +87,7 @@ export function usePlaceSuggestions(
       }
       // Wait for a pause in typing: each search counts against the
       // project's daily Google quota.
-    }, 700);
+    }, 350);
     return () => {
       active = false;
       clearTimeout(timer);

@@ -201,11 +201,14 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
     setBusy(key);
     try {
       await fn();
+      // Done: free the button now and bring the page up to date behind it,
+      // instead of spinning until every part of the plan has reloaded.
+      setBusy(null);
       // Withdraw / leave change what plan cards show elsewhere.
       void myRequests?.refresh();
       if (key === "wd") toast("Request withdrawn", "rotate-ccw");
       else if (key === "lv") toast("You left this plan", "log-out");
-      await load();
+      void load(true);
     } catch (e) {
       if (key === "join" && isProfileCompletionError(e)) {
         setProfilePrompt(true);
