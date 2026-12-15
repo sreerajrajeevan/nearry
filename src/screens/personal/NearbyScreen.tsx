@@ -83,6 +83,8 @@ import {
   PlanOptions,
 } from "../../utils/planDiscovery";
 import { closeTo, searchNearby } from "../../utils/nearbySearch";
+import { readScreenCache, writeScreenCache } from "../../utils/screenCache";
+import { readHomeFeed, saveHomeFeed } from "../../services/homeFeedCache";
 import {
   HOME_DISTANCES,
   HomeLocation,
@@ -118,6 +120,17 @@ const DATE_LABELS: Record<PlanDateFilter, string> = {
 };
 const NEAR_YOU = "Near you";
 const planKey = (post: NeedPost) => post.id;
+/** What Home shows for one place and set of filters. */
+type HomeFeed = {
+  posts: NeedPost[];
+  venues: Venue[];
+  offers: Offer[];
+  soonPosts: NeedPost[];
+  cursor: Cursor | null;
+  effectiveKm: number | null;
+  farther: boolean;
+  origin: DistanceOrigin;
+};
 
 export function NearbyScreen() {
   const navigation = useNavigation<PersonalTabNav>();
@@ -389,71 +402,121 @@ export function NearbyScreen() {
       try {
         const max = options.maxDistanceKm ?? MAX_HOME_DISTANCE;
         const base = point ? Math.min(chosenKm ?? max, max) : max;
+        const reuseSoon = dateFilter === "all" && options.sort === "soonest";
+        // The side rows (places, offers, starting soon) for a distance.
+        const sideFor = (km: number) =>
+          Promise.allSettled([
+            point
+              ? nearbyVenues(point.latitude, point.longitude, km * 1000)
+              : listVenues(),
+            listOffersPage(
+              {
+                discoveryCategory: options.category,
+                ...(point ? { nearby: { ...point, radiusM: km * 1000 } } : {}),
+              },
+              null,
+              20,
+            ),
+            reuseSoon
+              ? Promise.resolve(null)
+              : listPostsPage(
+                  { ...pageFilter(km), date: "all", sort: "soonest" },
+                  null,
+                  8,
+                ),
+          ]);
+        // Usually the plans are within the chosen distance: fetch the side
+        // rows at the same time instead of after.
+        const early = sideFor(base);
         // At most three round trips, instead of one per distance step.
-        const found = point
-          ? await searchNearby({
-              baseKm: base,
-              maxKm: max,
-              steps: HOME_DISTANCES,
-              nearestFirst: options.sort === "nearest",
-              within: (km) => listPostsPage(pageFilter(km)),
-              anywhere: () => listPostsPage(fartherFilter()),
-            })
-          : {
-              page: await listPostsPage(pageFilter(base)),
-              km: base,
-              farther: false,
-            };
+        let settled = false;
+        const searching = (
+          point
+            ? searchNearby({
+                baseKm: base,
+                maxKm: max,
+                steps: HOME_DISTANCES,
+                nearestFirst: options.sort === "nearest",
+                within: (km) => listPostsPage(pageFilter(km)),
+                anywhere: () => listPostsPage(fartherFilter()),
+              })
+            : listPostsPage(pageFilter(base)).then((page) => ({
+                page,
+                km: base,
+                farther: false,
+              }))
+        ).finally(() => {
+          settled = true;
+        });
+        searching.catch(() => {});
+        // Meanwhile, draw what this place showed last time.
+        const cacheKey = `home:${accountId}:${queryScope}`;
+        if (loadedScope.current !== queryScope && !demoMode) {
+          const known =
+            readScreenCache<HomeFeed>(cacheKey) ??
+            (await readHomeFeed<HomeFeed>(accountId, queryScope));
+          if (known && !settled && request.current === ticket) {
+            loadedScope.current = queryScope;
+            setPosts(known.posts);
+            setVenues(known.venues);
+            setOffers(known.offers);
+            setSoonPosts(known.soonPosts);
+            setCursor(known.cursor);
+            setEffectiveKm(known.effectiveKm);
+            setFarther(known.farther);
+            setResultOrigin(known.origin);
+            setState("ready");
+          }
+        }
+        const found = await searching;
         const page = found.page as Awaited<ReturnType<typeof listPostsPage>>;
         const selected = found.km,
           wide = found.farther;
         if (request.current !== ticket) return;
         loadedScope.current = queryScope;
+        const origin: DistanceOrigin = demoMode
+          ? { kind: "sample" }
+          : {
+              kind: pointLabel === NEAR_YOU ? "saved" : "area",
+              point: point ?? undefined,
+              label: place?.name || pointLabel || "selected area",
+            };
         setPosts(page.items);
-        setResultOrigin(
-          demoMode
-            ? { kind: "sample" }
-            : {
-                kind: pointLabel === NEAR_YOU ? "saved" : "area",
-                point: point ?? undefined,
-                label: place?.name || pointLabel || "selected area",
-              },
-        );
+        setResultOrigin(origin);
         setCursor(page.cursor);
         setEffectiveKm(point ? selected : null);
         setFarther(wide);
         setState("ready");
         // Side previews are independently bounded; they cannot hide a healthy plan feed.
-        const [places, openings, soon] = await Promise.allSettled([
-          point
-            ? nearbyVenues(point.latitude, point.longitude, selected * 1000)
-            : listVenues(),
-          listOffersPage(
-            {
-              discoveryCategory: options.category,
-              ...(point
-                ? { nearby: { ...point, radiusM: selected * 1000 } }
-                : {}),
-            },
-            null,
-            20,
-          ),
-          dateFilter === "all" && options.sort === "soonest"
-            ? Promise.resolve(page)
-            : listPostsPage(
-                { ...pageFilter(selected), date: "all", sort: "soonest" },
-                null,
-                8,
-              ),
-        ]);
+        const [places, openings, soonest] =
+          selected === base ? await early : await sideFor(selected);
         if (request.current !== ticket) return;
-
-        setVenues(places.status === "fulfilled" ? places.value : []);
-        setOffers(openings.status === "fulfilled" ? openings.value.items : []);
-        setSoonPosts(soon.status === "fulfilled" ? soon.value.items : []);
+        const soon =
+          soonest.status === "fulfilled" && soonest.value === null
+            ? page.items
+            : soonest.status === "fulfilled"
+              ? soonest.value!.items
+              : [];
+        const feed: HomeFeed = {
+          posts: page.items,
+          venues: places.status === "fulfilled" ? places.value : [],
+          offers: openings.status === "fulfilled" ? openings.value.items : [],
+          soonPosts: soon,
+          cursor: page.cursor,
+          effectiveKm: point ? selected : null,
+          farther: wide,
+          origin,
+        };
+        setVenues(feed.venues);
+        setOffers(feed.offers);
+        setSoonPosts(feed.soonPosts);
         setState("ready");
         if (openings.status === "rejected")
           setPageError("Offers could not refresh. Pull down to try again.");
+        if (!demoMode && accountId) {
+          writeScreenCache(cacheKey, feed);
+          void saveHomeFeed(accountId, queryScope, feed);
+        }
       } catch {
         if (request.current === ticket) {
           if (loadedScope.current === queryScope)

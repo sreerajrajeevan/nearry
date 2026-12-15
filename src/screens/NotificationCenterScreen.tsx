@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
   View,
@@ -39,6 +39,7 @@ import {
   deleteNotification,
   clearAllNotifications,
 } from "../services/notifications";
+import { readScreenCache, writeScreenCache } from "../utils/screenCache";
 const keyOf = (n: AppNotification) =>
   n.threadKey ? n.kind + ":" + n.threadKey : n.id;
 export function NotificationCenterScreen({
@@ -62,6 +63,7 @@ export function NotificationCenterScreen({
   // Plans and Bookings only need non-message notices, which the server can
   // page on its own; the chips then narrow the loaded notices further.
   const updates = filter === "plans" || filter === "bookings";
+  const cacheKey = `notices:${profile?.id ?? ""}:${updates}`;
   const load = useCallback(
     async (silent = false) => {
       const ticket = ++version.current;
@@ -78,14 +80,25 @@ export function NotificationCenterScreen({
           setState("error");
       }
     },
-    [updates],
+    [updates, cacheKey],
   );
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
-      setItems([]);
-      setCursor(null);
-      void load();
+      // Seen this visit already: show it at once and refresh behind it.
+      const known = readScreenCache<{
+        items: AppNotification[];
+        cursor: Cursor | null;
+      }>(cacheKey);
+      if (known) {
+        setItems(known.items);
+        setCursor(known.cursor);
+        setState("ready");
+      } else {
+        setItems([]);
+        setCursor(null);
+      }
+      void load(!!known);
       const stop = profile
         ? subscribeToNotifications(profile.id, () => void load(true))
         : () => {};
@@ -98,8 +111,12 @@ export function NotificationCenterScreen({
         stop();
         app.remove();
       };
-    }, [load, profile?.id]),
+    }, [load, profile?.id, cacheKey]),
   );
+  // Keep the list as last shown, including reads and removals made here.
+  useEffect(() => {
+    if (state === "ready") writeScreenCache(cacheKey, { items, cursor });
+  }, [items, cursor, state, cacheKey]);
   const loadMore = async () => {
     if (!cursor || moreLock.current) return;
     moreLock.current = true;

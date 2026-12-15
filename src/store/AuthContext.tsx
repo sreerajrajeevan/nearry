@@ -39,6 +39,8 @@ import { completePersonalProfile as savePersonalDetails } from "../services/prof
 import { RequestVersion } from "../utils/requestVersion";
 import type { OnboardingPreferences } from "../utils/onboarding";
 import { AccountChoiceStore } from "../services/accountChoice";
+import { clearScreenCache } from "../utils/screenCache";
+import { forgetHomeFeed } from "../services/homeFeedCache";
 configureAuthStorage(authStorage);
 const accountChoices = new AccountChoiceStore(AsyncStorage);
 
@@ -122,6 +124,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [roleMismatch, setRoleMismatch] = useState<AccountType | null>(null);
   const [onboardingDeferred, setOnboardingDeferred] = useState(false);
   const [onboardingCelebration, setOnboardingCelebration] = useState(false);
+  // What one account saw is never drawn for another. Cleared during render,
+  // before any screen of the next account reads it.
+  const cachedFor = useRef<string | null>(null);
+  const cacheAccount = demoMode ? "demo" : (session?.user.id ?? "");
+  if (cachedFor.current !== cacheAccount) {
+    cachedFor.current = cacheAccount;
+    clearScreenCache();
+  }
   // Mirrors intendedRole for the auth callback (which closes over first render).
   const intendedRoleRef = useRef<AccountType>("personal");
   // True only for a fresh SIGNED_IN, not session restore / token refresh.
@@ -419,6 +429,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           .catch(() => {});
       }
       if (leavingUser) await clearOnboardingDrafts(leavingUser).catch(() => {});
+      clearScreenCache();
+      await forgetHomeFeed().catch(() => {});
       version.current.invalidate();
       sessionEpoch.current++;
       initialProfiles.current.clear();
