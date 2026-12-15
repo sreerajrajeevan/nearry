@@ -189,3 +189,15 @@ export function startsInLabel(startsAt: string, now = new Date()) {
 
 export const spotsLeftLabel = (spots: number) =>
   `${spots} ${spots === 1 ? "spot" : "spots"} left`;
+
+/**
+ * How far plans in the feed may be. When nothing was within reach and the
+ * feed fell back to the nearest plans anywhere, there is no limit, or those
+ * plans would be hidden again and the feed would look empty.
+ */
+export function feedDistanceLimit(
+  farther: boolean,
+  shownKm: number | null | undefined,
+): number | null {
+  return farther ? null : (shownKm ?? null);
+}

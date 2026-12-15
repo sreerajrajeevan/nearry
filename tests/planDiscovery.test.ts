@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   discoveryPlans,
+  feedDistanceLimit,
   matchesPlanDate,
   planCost,
 } from "../src/utils/planDiscovery";
@@ -477,4 +478,31 @@ test("starting soon: open plans with a spot left in the next 3 hours, soonest fi
   );
   assert.equal(spotsLeftLabel(1), "1 spot left");
   assert.equal(spotsLeftLabel(3), "3 spots left");
+});
+
+test("when nothing is near, the nearest plans anywhere stay visible", () => {
+  const now = local(2026, 11, 8, 10);
+  const posts = [
+    plan("kozhikode", local(2026, 11, 9, 18), { venueId: "far" }),
+    plan("thrissur", local(2026, 11, 9, 19), { venueId: "mid" }),
+  ];
+  const distances = new Map([
+    ["far", 163],
+    ["mid", 70],
+  ]);
+  const shown = (farther: boolean) =>
+    discoveryPlans(
+      posts,
+      {
+        ...all,
+        sort: "nearest",
+        distances,
+        maxDistanceKm: feedDistanceLimit(farther, 50),
+      },
+      now,
+    ).map((p) => p.id);
+  assert.deepEqual(shown(false), []);
+  assert.deepEqual(shown(true), ["thrissur", "kozhikode"]);
+  assert.equal(feedDistanceLimit(false, 25), 25);
+  assert.equal(feedDistanceLimit(false, undefined), null);
 });
