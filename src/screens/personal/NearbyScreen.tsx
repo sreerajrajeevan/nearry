@@ -73,6 +73,7 @@ import { PlanFilterSheet } from "../../components/PlanFilterSheet";
 import { Icon } from "../../components/Icon";
 import {
   discoveryPlans,
+  feedDistanceLimit,
   startingSoonPlans,
   planDistance,
   DEFAULT_PLAN_OPTIONS,
@@ -564,11 +565,20 @@ export function NearbyScreen() {
           date: dateFilter,
           distances,
           excludeAuthorId,
-          maxDistanceKm: shownKm,
+          maxDistanceKm: feedDistanceLimit(farther, shownKm),
         },
         now,
       ),
-    [posts, options, dateFilter, distances, excludeAuthorId, shownKm, now],
+    [
+      posts,
+      options,
+      dateFilter,
+      distances,
+      excludeAuthorId,
+      shownKm,
+      farther,
+      now,
+    ],
   );
   const startingSoon = useMemo(
     () => startingSoonPlans(soonPosts, now),
