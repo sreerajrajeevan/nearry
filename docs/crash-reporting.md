@@ -57,3 +57,18 @@ The privacy policy (`src/utils/legal.ts`, "Crash reports") and
 pages (`npm run legal:export`), and in Play Console Data safety declare
 **Crash logs** and **Diagnostics** as collected, not shared for advertising,
 not linked to identity, for app functionality/analytics.
+
+## Speed measurements
+
+For about 1 in 10 sessions (`TRACE_SAMPLE_RATE` in `src/services/monitoring.ts`) the app also sends performance data:
+
+- **App start:** cold and warm start time.
+- **Screens:** how long each screen takes to show (time to initial display), named by route only.
+- **Requests:** duration and status of each request to the backend. Addresses lose their query string and any ids (`scrubTransaction` in `src/utils/crashScrub.ts`).
+- **Frames:** slow and frozen frames, and JS stalls.
+
+Where to look in Sentry:
+- **Insights → Mobile:** app starts and screen loads.
+- **Explore → Traces:** slow requests, grouped by screen.
+
+No tracing headers are added to requests (`tracePropagationTargets: []`). Raise or lower the sample rate there if the monthly span allowance runs short.

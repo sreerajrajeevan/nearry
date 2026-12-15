@@ -1,9 +1,23 @@
 import * as Sentry from "@sentry/react-native";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
-import { scrubBreadcrumb, scrubEvent } from "../utils/crashScrub";
+import {
+  scrubBreadcrumb,
+  scrubEvent,
+  scrubTransaction,
+} from "../utils/crashScrub";
 
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN?.trim();
+
+/**
+ * Speed measurements for a share of sessions: app start, how long each
+ * screen takes to show, slow requests and dropped frames.
+ */
+const TRACE_SAMPLE_RATE = 0.1;
+const navigation = Sentry.reactNavigationIntegration({
+  enableTimeToInitialDisplay: true,
+  ignoreEmptyBackNavigationTransactions: true,
+});
 
 /** Crash reporting runs only in phone builds that were given a Sentry DSN. */
 export const monitoringEnabled = !!dsn && Platform.OS !== "web";
@@ -16,15 +30,21 @@ export function initMonitoring() {
       process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT?.trim() ||
       (__DEV__ ? "development" : "production"),
     release: `nearry@${Constants.expoConfig?.version ?? "unknown"}`,
-    // Privacy: no IP, user, screenshots or view trees; no performance tracing.
+    // Privacy: no IP, user, screenshots or view trees. Speed measurements
+    // carry timings, screen names and request addresses without ids.
     sendDefaultPii: false,
     attachScreenshot: false,
     attachViewHierarchy: false,
-    tracesSampleRate: 0,
+    tracesSampleRate: TRACE_SAMPLE_RATE,
+    integrations: [navigation],
+    // Never add tracing headers to requests to our backend or anyone else.
+    tracePropagationTargets: [],
+    enableUserInteractionTracing: false,
     enableAutoSessionTracking: true,
     maxBreadcrumbs: 40,
     beforeBreadcrumb: (crumb) => scrubBreadcrumb(crumb),
     beforeSend: (event) => scrubEvent(event),
+    beforeSendTransaction: (event) => scrubTransaction(event),
   });
 }
 
@@ -46,6 +66,11 @@ export function setMonitoringAccount(type: "personal" | "business" | null) {
 export function trackScreen(name: string | undefined) {
   if (monitoringEnabled && name)
     Sentry.addBreadcrumb({ category: "navigation", message: name });
+}
+
+/** Lets speed measurements name each screen (names only, never params). */
+export function trackNavigation(ref: unknown) {
+  if (monitoringEnabled) navigation.registerNavigationContainer(ref);
 }
 
 export const wrapMonitoring = Sentry.wrap;

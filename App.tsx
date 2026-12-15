@@ -33,6 +33,7 @@ import { noteAppState } from "./src/services/signInTransport";
 import {
   initMonitoring,
   trackScreen,
+  trackNavigation,
   reportError,
   wrapMonitoring,
 } from "./src/services/monitoring";
@@ -92,6 +93,7 @@ function AppShell({ resourcesReady }: { resourcesReady: boolean }) {
             <NavigationContainer
               theme={navTheme}
               ref={navigationRef}
+              onReady={() => trackNavigation(navigationRef)}
               onStateChange={() =>
                 trackScreen(navigationRef.getCurrentRoute()?.name)
               }

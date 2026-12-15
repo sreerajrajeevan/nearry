@@ -69,3 +69,73 @@ export function scrubEvent<T extends CrashEvent>(event: T): T {
       .filter((b): b is Crumb => !!b);
   return next;
 }
+
+/**
+ * Speed measurements carry request addresses and screen names. Addresses
+ * lose their query (search text, filters, ids) and any id in the path;
+ * screen changes lose their parameters. Only timing-related fields are kept.
+ */
+const SAFE_DATA = [
+  /^http\.(request\.)?method$/,
+  /^http\.(response\.)?status_code$/,
+  /^http\.response_content_length$/,
+  /^(previousRoute|route)\.name$/,
+  /^(frames|stall)[._]/,
+  /^app_start/,
+  /^sentry\./,
+  /^thread\./,
+  /^ui\./,
+  /^type$/,
+];
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
+export function scrubAddress(text: string): string {
+  return maskText(
+    text
+      .replace(/\?[^\s]*/g, "")
+      .replace(UUID, ":id")
+      .replace(/\/\d+(?=\/|$|\s)/g, "/:n"),
+  );
+}
+
+function scrubData(data: Record<string, unknown> | undefined) {
+  if (!data) return data;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key === "url" && typeof value === "string")
+      out.url = scrubAddress(value);
+    else if (SAFE_DATA.some((re) => re.test(key))) out[key] = value;
+  }
+  return out;
+}
+
+type Span = { description?: string; data?: Record<string, unknown> };
+type TraceEvent = CrashEvent & {
+  transaction?: string;
+  spans?: Span[];
+  contexts?: Record<string, unknown> & {
+    trace?: { data?: Record<string, unknown> };
+  };
+};
+
+export function scrubTransaction<T extends TraceEvent>(event: T): T {
+  const next = scrubEvent(event) as T;
+  if (next.transaction) next.transaction = scrubAddress(next.transaction);
+  if (next.spans)
+    next.spans = next.spans.map((span) => ({
+      ...span,
+      ...(span.description
+        ? { description: scrubAddress(span.description) }
+        : {}),
+      data: scrubData(span.data),
+    }));
+  if (next.contexts?.trace)
+    next.contexts = {
+      ...next.contexts,
+      trace: {
+        ...next.contexts.trace,
+        data: scrubData(next.contexts.trace.data),
+      },
+    };
+  return next;
+}
