@@ -1,0 +1,79 @@
+name: iPhone check
+# Builds the iPhone app on a GitHub Mac, opens it in an iPhone Simulator,
+# takes screenshots and fails if it crashes. Also checks the Info.plist
+# entries App Store review looks for. No Apple account, signing or upload.
+# Screenshots and logs: open the run -> Artifacts -> ios-smoke.
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios-simulator:
+    # Mac machines are free only for public repositories; skip when private.
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CI: 1
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: python3 -m pip install --break-system-packages pillow && python3 assets/generate_icons.py
+      - name: Generate the iPhone project
+        run: npx expo prebuild --platform ios --no-install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js') }}
+      - name: Install CocoaPods
+        working-directory: ios
+        run: pod install
+      - name: Check App Store review essentials in Info.plist
+        run: |
+          plist=$(ls ios/*/Info.plist | grep -v Pods | head -1)
+          echo "Checking $plist"
+          missing=0
+          for key in NSCameraUsageDescription NSMicrophoneUsageDescription \
+            NSPhotoLibraryUsageDescription NSLocationWhenInUseUsageDescription \
+            GADApplicationIdentifier; do
+            if ! /usr/libexec/PlistBuddy -c "Print :$key" "$plist" >/dev/null 2>&1; then
+              echo "::error::Info.plist is missing $key"
+              missing=1
+            fi
+          done
+          ls ios/*/PrivacyInfo.xcprivacy >/dev/null 2>&1 || { echo "::error::No PrivacyInfo.xcprivacy privacy manifest"; missing=1; }
+          exit $missing
+      - name: Build for the iPhone Simulator (release, unsigned)
+        run: |
+          set -o pipefail
+          workspace=$(ls -d ios/*.xcworkspace | head -1)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            -quiet | tail -200
+          echo "APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" >> "$GITHUB_ENV"
+      - name: Open in the iPhone Simulator and look for crashes
+        run: scripts/ios-smoke.sh "$APP" ios-smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-smoke
+          path: ios-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
