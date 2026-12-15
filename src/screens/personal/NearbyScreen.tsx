@@ -82,6 +82,7 @@ import {
   PlanDateFilter,
   PlanOptions,
 } from "../../utils/planDiscovery";
+import { closeTo, searchNearby } from "../../utils/nearbySearch";
 import {
   HOME_DISTANCES,
   HomeLocation,
@@ -156,6 +157,7 @@ export function NearbyScreen() {
     setup.area ? setup.radiusKm : null,
   );
   const [recents, setRecents] = useState<RecentPlace[]>([]);
+  const [restored, setRestored] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
@@ -242,7 +244,7 @@ export function NearbyScreen() {
 
   // Reopen with the last place and distance on this device.
   useEffect(() => {
-    if (demoMode || !accountId) return;
+    if (demoMode || !accountId) return setRestored(true);
     let active = true;
     AsyncStorage.getItem(homeLocationKey(accountId))
       .then((raw) => {
@@ -269,7 +271,8 @@ export function NearbyScreen() {
           setChosenKm(saved.distanceKm ?? defaultDistance("me"));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => active && setRestored(true));
     return () => {
       active = false;
     };
@@ -369,6 +372,9 @@ export function NearbyScreen() {
   });
   const load = useCallback(
     async (silent = false) => {
+      // The saved place arrives a moment after opening; loading before it
+      // would only be thrown away.
+      if (!restored) return;
       const ticket = ++request.current;
       if (loadedScope.current !== queryScope) {
         setVenues([]);
@@ -383,26 +389,24 @@ export function NearbyScreen() {
       try {
         const max = options.maxDistanceKm ?? MAX_HOME_DISTANCE;
         const base = point ? Math.min(chosenKm ?? max, max) : max;
-        const radii = point
-          ? [base, ...HOME_DISTANCES.filter((km) => km > base && km <= max)]
-          : [max];
-        let selected = base,
-          page = await listPostsPage(pageFilter(base));
-        if (!page.items.length)
-          for (const radius of radii.slice(1)) {
-            selected = radius;
-            page = await listPostsPage(pageFilter(radius));
-            if (page.items.length) break;
-          }
-        let wide = false;
-        if (!page.items.length && point) {
-          // Never leave the feed empty: show plans anywhere, nearest first.
-          const anywhere = await listPostsPage(fartherFilter());
-          if (anywhere.items.length) {
-            page = anywhere;
-            wide = true;
-          }
-        }
+        // At most three round trips, instead of one per distance step.
+        const found = point
+          ? await searchNearby({
+              baseKm: base,
+              maxKm: max,
+              steps: HOME_DISTANCES,
+              nearestFirst: options.sort === "nearest",
+              within: (km) => listPostsPage(pageFilter(km)),
+              anywhere: () => listPostsPage(fartherFilter()),
+            })
+          : {
+              page: await listPostsPage(pageFilter(base)),
+              km: base,
+              farther: false,
+            };
+        const page = found.page as Awaited<ReturnType<typeof listPostsPage>>;
+        const selected = found.km,
+          wide = found.farther;
         if (request.current !== ticket) return;
         loadedScope.current = queryScope;
         setPosts(page.items);
@@ -467,9 +471,8 @@ export function NearbyScreen() {
       dateFilter,
       accountId,
       calendarDay,
-      pointLabel,
-      place?.name,
       demoMode,
+      restored,
     ],
   );
   const loadMore = async () => {
@@ -498,21 +501,35 @@ export function NearbyScreen() {
 
   // A stable function, so it can sit in the focus effect's dependencies.
   const refreshMyRequests = useMyRequests()?.refresh;
+  // The feed reloads when what it shows changes (place, distance, filters),
+  // and on coming back to Home.
+  const latestLoad = useRef(load);
+  latestLoad.current = load;
   useFocusEffect(
     useCallback(() => {
       void load();
-      void loadTickets();
-      void refreshMyRequests?.();
-      // Live updates only while Home is the screen in front; leaving and
-      // coming back reloads anyway.
-      const stopPosts = subscribeToPosts(() => void load(true));
-      const stopOffers = subscribeToOffers(() => void load(true));
       return () => {
         request.current++;
+      };
+    }, [load]),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      void loadTickets();
+    }, [loadTickets]),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      void refreshMyRequests?.();
+      // Live updates only while Home is the screen in front. Subscribed once
+      // per visit, not again on every change of filter or place.
+      const stopPosts = subscribeToPosts(() => void latestLoad.current(true));
+      const stopOffers = subscribeToOffers(() => void latestLoad.current(true));
+      return () => {
         stopPosts();
         stopOffers();
       };
-    }, [load, loadTickets, refreshMyRequests]),
+    }, [refreshMyRequests]),
   );
   const onRefresh = async () => {
     cardOrigin?.refresh();
@@ -525,18 +542,28 @@ export function NearbyScreen() {
   useEffect(() => {
     if (!cardOrigin?.device || place) return;
     if (!point || pointLabel === NEAR_YOU) {
+      if (point && closeTo(point, cardOrigin.device)) return;
       setPoint(cardOrigin.device);
       setPointLabel(NEAR_YOU);
       setChosenKm((km) => km ?? defaultDistance("me"));
     }
   }, [cardOrigin?.device]);
-  const hintOrigin: DistanceOrigin | undefined = resultOrigin
+  // The label follows the current place without needing a reload.
+  const labeledOrigin: DistanceOrigin | null =
+    resultOrigin && resultOrigin.kind !== "sample"
+      ? {
+          ...resultOrigin,
+          kind: pointLabel === NEAR_YOU ? "saved" : "area",
+          label: place?.name || pointLabel || "selected area",
+        }
+      : resultOrigin;
+  const hintOrigin: DistanceOrigin | undefined = labeledOrigin
     ? cardOrigin?.device &&
-      resultOrigin.point &&
-      cardOrigin.device.latitude === resultOrigin.point.latitude &&
-      cardOrigin.device.longitude === resultOrigin.point.longitude
-      ? { ...resultOrigin, kind: "device" }
-      : resultOrigin
+      labeledOrigin.point &&
+      cardOrigin.device.latitude === labeledOrigin.point.latitude &&
+      cardOrigin.device.longitude === labeledOrigin.point.longitude
+      ? { ...labeledOrigin, kind: "device" }
+      : labeledOrigin
     : undefined;
   const distances = useMemo(
     () =>
