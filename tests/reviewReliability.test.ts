@@ -96,7 +96,9 @@ test("incomplete secure sessions fail closed instead of using plaintext fallback
   const part = [...secure.values.keys()].find((k) => k.endsWith(".0"))!;
   secure.values.delete(part);
   await legacy.setItem("session", "stale secret");
-  await assert.rejects(store.getItem("session"), /incomplete/);
+  // Damage is found when the app next starts and reads the store cold.
+  const restarted = createChunkedAuthStorage(secure, legacy, () => "next");
+  await assert.rejects(restarted.getItem("session"), /incomplete/);
 });
 test("deadline rejects unresponsive native work and consumes a late rejection", async () => {
   await assert.rejects(

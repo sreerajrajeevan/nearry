@@ -35,7 +35,7 @@ export function createSignInFetch(
   timeoutMs = 20_000,
 ): typeof fetch {
   const origin = new URL(baseUrl).origin;
-  return async (input, init) => {
+  const send: typeof fetch = async (input, init) => {
     const address = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,
     );
@@ -149,4 +149,62 @@ export function createSignInFetch(
       upstream?.removeEventListener("abort", abort);
     }
   };
+  // Several parts of a screen often ask for the same list at the same
+  // moment (your requests, bookings, profiles). One identical read already
+  // on its way answers all of them.
+  type Shared = {
+    status: number;
+    statusText: string;
+    headers: [string, string][];
+    body: string | null;
+  };
+  const inFlight = new Map<string, Promise<Shared>>();
+  return async (input, init) => {
+    const key = sharedReadKey(origin, input, init);
+    if (!key) return send(input, init);
+    let shared = inFlight.get(key);
+    if (!shared) {
+      shared = send(input, init).then(async (response) => ({
+        status: response.status,
+        statusText: response.statusText,
+        headers: Array.from(response.headers.entries()),
+        body: [204, 205, 304].includes(response.status)
+          ? null
+          : await response.text(),
+      }));
+      inFlight.set(key, shared);
+      const done = () => {
+        if (inFlight.get(key) === shared) inFlight.delete(key);
+      };
+      shared.then(done, done);
+    }
+    const r = await shared;
+    return new Response(r.body, {
+      status: r.status,
+      statusText: r.statusText,
+      headers: r.headers,
+    });
+  };
+}
+
+/** Same read, same account and options: safe to answer from one request. */
+function sharedReadKey(
+  origin: string,
+  input: Parameters<typeof fetch>[0],
+  init?: Parameters<typeof fetch>[1],
+): string | null {
+  if (typeof input !== "string" && !(input instanceof URL)) return null;
+  // A caller that can cancel keeps its own request.
+  if (init?.signal) return null;
+  const address = new URL(input);
+  if (address.origin !== origin || !address.pathname.startsWith("/rest/v1/"))
+    return null;
+  const method = (init?.method ?? "GET").toUpperCase();
+  const rpc = address.pathname.match(/^\/rest\/v1\/rpc\/([^/]+)$/)?.[1];
+  const read =
+    method === "GET" || (method === "POST" && !!rpc && READ_RPCS.has(rpc));
+  if (!read) return null;
+  if (init?.body != null && typeof init.body !== "string") return null;
+  const headers = Array.from(new Headers(init?.headers).entries()).sort();
+  return JSON.stringify([method, address.href, init?.body ?? null, headers]);
 }
