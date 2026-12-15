@@ -1,6 +1,7 @@
 import { assertLive } from "../../services/demoGuard";
 import { Alert } from "../../services/appAlert";
 import { PlanDetailsSkeleton } from "../../components/Skeletons";
+import { loadPostDetails } from "../../services/postDetails";
 import { useToast } from "../../store/ToastContext";
 import { useMyRequests } from "../../store/MyRequestsContext";
 import {
@@ -42,25 +43,17 @@ import { postState } from "../../utils/flowState";
 import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
-import { isPersonalSelfieChecked } from "../../services/selfieVerification";
 import { EmptyState } from "../../components/EmptyState";
 import { Avatar } from "../../components/Avatar";
 import { PostPhotoGallery } from "../../components/PostPhotoGallery";
 import { colors, typography, spacing, weight } from "../../theme";
 import { PostDetailsProps } from "../../navigation/types";
 import { useAuth } from "../../store/AuthContext";
-import {
-  getPost,
-  cancelPost,
-  deletePost,
-  subscribeToPosts,
-} from "../../services/posts";
+import { cancelPost, deletePost, subscribeToPosts } from "../../services/posts";
 import {
   approveRequest,
   cancelParticipation,
   declineRequest,
-  listRequestsForPost,
-  myRequestForPost,
   requestToJoin,
   withdrawRequest,
 } from "../../services/joinRequests";
@@ -74,8 +67,6 @@ import { MotionPressable } from "../../components/Motion";
 import { PlanCover } from "../../components/PlanCover";
 import { postCategory } from "../../utils/discovery";
 import { planCost } from "../../utils/planDiscovery";
-import { getVenue } from "../../services/venues";
-import { publicAvatars } from "../../services/profile";
 import { useReducedMotion } from "../../store/MotionContext";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -106,27 +97,7 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
     refresh: load,
   } = useLiveQuery(
     `post:${postId}:${myId}`,
-    async () => {
-      const p = await getPost(postId);
-      if (!p) throw new Error("Post not found.");
-      const [reqs, mine, selfieChecked, venue, avatars] = await Promise.all([
-        listRequestsForPost(postId),
-        myId ? myRequestForPost(postId, myId) : Promise.resolve(null),
-        isPersonalSelfieChecked(p.authorId).catch(() => false),
-        p.venueId
-          ? getVenue(p.venueId).catch(() => null)
-          : Promise.resolve(null),
-        publicAvatars([p.authorId]).catch(() => new Map<string, string>()),
-      ]);
-      return {
-        post: p,
-        requests: reqs,
-        myRequest: mine,
-        selfieChecked,
-        venue,
-        authorAvatar: avatars.get(p.authorId),
-      };
-    },
+    () => loadPostDetails(postId, myId),
     subscribeToPosts,
   );
   const post = data?.post;
