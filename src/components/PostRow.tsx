@@ -19,6 +19,8 @@ import { audienceLabel } from "./AudienceBadge";
 import { Icon } from "./Icon";
 import { useSavedPlans } from "../store/SavedPlansContext";
 import { Alert } from "../services/appAlert";
+import { useAuth } from "../store/AuthContext";
+import { warmPostDetails } from "../services/postDetails";
 
 const HOST_TONES = ["#1E293B", "#047857", "#4338CA", "#9D174D"];
 
@@ -58,6 +60,7 @@ function PostRowView({
   const saved = useSavedPlans();
   const bookmarked = saved?.ids.includes(post.id) ?? false;
   const [saving, setSaving] = useState(false);
+  const { profile } = useAuth();
   const toast = useToast();
   // Once I've asked to join, the card says so instead of offering Join again.
   const mine = useMyPlanStatus(post.id);
@@ -142,6 +145,8 @@ function PostRowView({
         ]
           .filter(Boolean)
           .join(". ")}
+        // The plan's page starts loading while the finger is still down.
+        onPressIn={() => warmPostDetails(post, profile?.id)}
         onPress={onPress}
       >
         <View style={styles.cover}>
