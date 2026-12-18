@@ -49,6 +49,8 @@ function fixture(options: any = {}) {
       const call: any = { table };
       calls.push(call);
       const result = () => {
+        if (table === "admin_console_audit" && call.insert?.note === null)
+          return { data: null, error: { message: "audit note cannot be null" } };
         if (
           table === "admin_console_audit" &&
           call.insert &&
