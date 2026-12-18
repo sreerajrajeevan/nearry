@@ -245,31 +245,9 @@ export function createAdminConsoleHandler(
   // Auth email, pending deletion job and, when suspended, the reason.
   async function accountDetail(id: string) {
     const profile = checked<any>(
-      await db
-        .from("profiles")
-        .select(
-          "id,account_type,display_name,business_name,business_details,verification_status,verification_note,onboarding_completed,created_at,suspended_at,deletion_requested_at",
-        )
-        .eq("id", id)
-        .maybeSingle(),
+      await db.rpc("admin_account_snapshot", { p_target: id }),
     );
-    if (!profile) throw new Error("Account unavailable");
-    let email: string | null = null;
-    try {
-      const { data } = await db.auth.admin.getUserById(id);
-      email = data?.user?.email ?? null;
-    } catch {
-      email = null;
-    }
-    const job = checked<any>(
-      await db
-        .from("account_deletion_jobs")
-        .select(
-          "user_id,requested_at,attempts,next_attempt_at,last_error,prepared_at,lease_id",
-        )
-        .eq("user_id", id)
-        .maybeSingle(),
-    );
+    if (!profile || profile.id !== id) throw new Error("Account unavailable");
     let suspendReason: string | null = null;
     if (profile.suspended_at) {
       const direct = checked<any[]>(
@@ -299,18 +277,7 @@ export function createAdminConsoleHandler(
         if (noted) suspendReason = noted.review_note;
       }
     }
-    const deletionJob = job
-      ? {
-          user_id: job.user_id,
-          requested_at: job.requested_at,
-          attempts: job.attempts,
-          next_attempt_at: job.next_attempt_at,
-          last_error: job.last_error,
-          prepared_at: job.prepared_at,
-          started: !!job.prepared_at || !!job.lease_id || job.attempts > 0,
-        }
-      : null;
-    return { ...profile, email, deletionJob, suspendReason };
+    return { ...profile, suspendReason };
   }
   const allowed = new Set(
     (allowedOrigins ?? "")
@@ -568,9 +535,13 @@ export function createAdminConsoleHandler(
             (kind === "report" &&
               ["dismiss", "remove", "suspend"].includes(decision)) ||
             (kind === "account" &&
-              ["suspend", "unsuspend", "cancel-deletion", "delete"].includes(
-                decision,
-              ))
+              [
+                "warn",
+                "suspend",
+                "unsuspend",
+                "cancel-deletion",
+                "delete",
+              ].includes(decision))
           ) ||
           typeof payload.note !== "string" ||
           payload.note.length > 200
@@ -581,6 +552,7 @@ export function createAdminConsoleHandler(
             "rejected",
             "remove",
             "suspend",
+            "warn",
             "unsuspend",
             "cancel-deletion",
             "delete",
@@ -617,6 +589,16 @@ export function createAdminConsoleHandler(
             400,
             origin,
           );
+        if (kind === "account" && decision === "warn") {
+          checked(
+            await db.rpc("admin_warn_account", {
+              p_actor: user.id,
+              p_target: payload.id,
+              p_message: payload.note.trim(),
+            }),
+          );
+          return json({ ok: true }, 200, origin);
+        }
         if (kind === "selfie" && decision === "verified")
           await selfieComparison(payload.id);
         checked(
@@ -637,7 +619,7 @@ export function createAdminConsoleHandler(
     } catch (e) {
       const message = e instanceof Error ? e.message : "Failed";
       const safe =
-        /^(review unavailable|review expired|report already reviewed|invalid|unsupported|review reason required|account unavailable$|account already suspended$|account is not suspended$|cannot suspend an administrator$|no deletion pending$|deletion already in progress$|deletion request unavailable$)/i.test(
+        /^(warning already pending$|review unavailable|review expired|report already reviewed|invalid|unsupported|review reason required|account unavailable$|account already suspended$|account is not suspended$|cannot suspend an administrator$|no deletion pending$|deletion already in progress$|deletion request unavailable$)/i.test(
           message,
         );
       return json(
