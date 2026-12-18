@@ -33,7 +33,13 @@ function fixture() {
   const source = readFileSync("admin/app.js", "utf8")
     .replace(/^import .*;\n/, "")
     .split("start().catch")[0];
-  const context: any = { window: { NEARRY_ADMIN_CONFIG: {} }, document };
+  const context: any = {
+    window: { NEARRY_ADMIN_CONFIG: {} },
+    document,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+  };
   runInNewContext(
     source +
       `\nrole = "owner"; globalThis.ui = {

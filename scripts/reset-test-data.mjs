@@ -17,6 +17,7 @@ export const CLEAR_TABLES = [
   "push_jobs",
   "push_tokens",
   "notifications",
+  "account_warnings",
   "legacy_messages",
   "legacy_threads",
   "legacy_notifications",

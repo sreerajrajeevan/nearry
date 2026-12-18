@@ -848,6 +848,9 @@ function closeAccount(force = false) {
   accountRevision++;
   selectedAccount = null;
   $("account-dialog").close();
+  $("warning-panel").hidden = true;
+  $("warning-text").value = "";
+  $("account-retry").hidden = true;
   $("account-note").value = "";
   $("account-message").textContent = "";
   $("account-details").innerHTML = "";
@@ -858,14 +861,20 @@ async function openAccount(id) {
   selectedAccount = null;
   $("account-title").textContent = "Account";
   $("account-details").innerHTML = '<p class="muted">Loading account…</p>';
+  $("warning-panel").hidden = true;
+  $("warning-text").value = "";
+  $("account-retry").hidden = true;
   $("account-note").value = "";
   $("account-message").textContent = "";
   document
     .querySelectorAll("[data-account-decision]")
     .forEach((b) => (b.hidden = true));
-  $("account-dialog").showModal();
+  if (!$("account-dialog").open) $("account-dialog").showModal();
+  $("account-retry").onclick = () => openAccount(id);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
-    const a = await call({ action: "account", id });
+    const a = await call({ action: "account", id }, controller.signal);
     if (requestRevision !== accountRevision || !$("account-dialog").open)
       return;
     selectedAccount = a;
@@ -928,6 +937,16 @@ async function openAccount(id) {
         "Cancelled plans and bookings will not be restored.",
       ]);
     }
+    if (a.warning) {
+      details.push(
+        ["Last warning", a.warning.message],
+        ["Sent", date(a.warning.sent)],
+        [
+          "Acknowledged",
+          a.warning.acknowledged ? date(a.warning.acknowledged) : "Pending",
+        ],
+      );
+    }
     $("account-details").innerHTML = details
       .map(
         ([label, value]) =>
@@ -939,6 +958,14 @@ async function openAccount(id) {
       )
       .join("");
     const isOwner = role === "owner";
+    const canWarn =
+      isOwner &&
+      !a.suspended_at &&
+      !a.deletion_requested_at &&
+      a.id !== session?.user?.id &&
+      (!a.warning || a.warning.acknowledged);
+    $("warning-panel").hidden = !canWarn;
+    document.querySelector('[data-account-decision="warn"]').hidden = !canWarn;
     document.querySelector('[data-account-decision="suspend"]').hidden =
       !isOwner || !!a.suspended_at;
     document.querySelector('[data-account-decision="unsuspend"]').hidden =
@@ -948,20 +975,39 @@ async function openAccount(id) {
     document.querySelector('[data-account-decision="delete"]').hidden =
       !isOwner || !!a.deletion_requested_at || a.id === session?.user?.id;
   } catch (error) {
-    if (requestRevision === accountRevision && $("account-dialog").open)
-      $("account-message").textContent = error.message;
+    if (requestRevision === accountRevision && $("account-dialog").open) {
+      selectedAccount = null;
+      $("account-details").textContent = "Couldn’t load this account.";
+      $("account-retry").hidden = false;
+      $("account-message").textContent = controller.signal.aborted
+        ? "Request timed out."
+        : error.message;
+    }
+  } finally {
+    clearTimeout(timeout);
   }
 }
 async function decideAccount(decision) {
   const item = selectedAccount;
   if (!item || actionBusy) return;
-  const note = $("account-note").value.trim();
+  const warning = decision === "warn";
+  const note = $(warning ? "warning-text" : "account-note").value.trim();
+  if (warning && !note) {
+    $("account-message").textContent = "Enter a message for this member.";
+    return;
+  }
   if (!note) {
     $("account-message").textContent =
       "Please add a reason for this action. It is recorded in the audit.";
     return;
   }
   const labels = {
+    warn:
+      "Send this warning to " +
+      $("account-title").textContent +
+      "?\n\n" +
+      note +
+      "\n\n",
     suspend: "Suspend this account?",
     unsuspend: "Restore this account?",
     "cancel-deletion": "Cancel this deletion request?",
@@ -995,7 +1041,9 @@ async function decideAccount(decision) {
     feedback(
       decision === "delete"
         ? "Deletion started. The account is locked now and erased within about 5 minutes."
-        : "Account updated.",
+        : warning
+          ? "Warning queued for the member."
+          : "Account updated.",
     );
   } catch (error) {
     $("account-message").textContent = error.message;
@@ -1394,6 +1442,13 @@ async function start() {
   });
   $("view-proof").addEventListener("click", viewProof);
   $("dialog-close").addEventListener("click", () => closeDialog());
+  $("name-template").addEventListener("click", () => {
+    const field = $("warning-text");
+    if (!field.value.trim() || confirm("Replace the current warning message?"))
+      field.value =
+        "Your profile name appears to be a nickname or a description. Please update it to your real name in Profile. Continued use of a misleading name may lead to account closure.";
+    field.focus();
+  });
   $("account-close").addEventListener("click", () => closeAccount());
   $("review-dialog").addEventListener("cancel", (event) => {
     event.preventDefault();

@@ -245,8 +245,27 @@
         </button>
       </div>
       <div id="account-details"></div>
+      <button id="account-retry" class="secondary" hidden>
+        Retry loading account
+      </button>
+      <section id="warning-panel" hidden>
+        <h3>Private warning</h3>
+        <p class="muted">
+          The member sees this message in an updated Nearry app. Sending a
+          warning leaves their account active. A copy is recorded in Decision
+          history.
+        </p>
+        <button id="name-template" class="secondary" type="button">
+          Use real-name reminder
+        </button>
+        <label for="warning-text">Message to member</label>
+        <textarea id="warning-text" rows="4" maxlength="200"></textarea>
+        <button class="primary" data-account-decision="warn" hidden>
+          Send warning
+        </button>
+      </section>
       <label for="account-note"
-        >Reason
+        >Internal reason for account changes
         <span class="muted">(required — recorded in the audit)</span></label
       ><textarea id="account-note" rows="3" maxlength="200"></textarea>
       <p id="account-message" role="status" class="feedback"></p>
