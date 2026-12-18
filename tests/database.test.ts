@@ -8437,3 +8437,42 @@ test("ads stay off until an owner adds an ad unit and turns them on; apps can on
   );
   await db.query("select admin_console_set_ads($1,'android',false,'')", [b]);
 });
+
+test("private account warnings are owner-only, unique until acknowledged and tied to the recipient", async () => {
+  const owner = await corePersonal();
+  await db.query(
+    "insert into admin_console_members(user_id,role) values($1,'owner')",
+    [owner],
+  );
+  const member = await corePersonal();
+  const warn = "select admin_warn_account($1,$2,'Update your name')";
+  await assert.rejects(
+    asUser(member, (tx) => tx.query(warn, [owner, member])),
+    /permission denied/,
+  );
+  await assert.rejects(db.query(warn, [member, owner]), /admin not authorized/);
+  await db.query(warn, [owner, member]);
+  await assert.rejects(db.query(warn, [owner, member]), /already pending/);
+  const snapshot = (
+    await db.query("select admin_account_snapshot($1) s", [member])
+  ).rows[0].s;
+  assert.equal(snapshot.warning.message, "Update your name");
+  const pending = async (id: string) =>
+    (
+      await asUser<any>(id, (tx) =>
+        tx.query("select unread_with_warning()->'warning' w"),
+      )
+    ).rows[0].w;
+  const warning = await pending(member);
+  assert.equal(warning.userId, member);
+  assert.equal(await pending(owner), null);
+  const ack = async (id: string) =>
+    (
+      await asUser<any>(id, (tx) =>
+        tx.query("select acknowledge_warning($1) ok", [warning.id]),
+      )
+    ).rows[0].ok;
+  assert.equal(await ack(owner), false);
+  assert.equal(await ack(member), true);
+  assert.equal(await pending(member), null);
+});
