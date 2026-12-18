@@ -147,6 +147,24 @@ function fixture(options: any = {}) {
     },
     rpc: async (name: string, args: any) => {
       calls.push({ rpc: name, args });
+      if (name === "admin_account_snapshot") {
+        const job = settings.deletionJob;
+        return {
+          data: {
+            id: user,
+            email: "cafe-owner@example.com",
+            ...settings.profile,
+            deletionJob: job
+              ? {
+                  attempts: job.attempts,
+                  started:
+                    !!job.lease_id || !!job.prepared_at || job.attempts > 0,
+                }
+              : null,
+          },
+          error: null,
+        };
+      }
       return {
         data:
           name === "admin_console_overview"
@@ -931,4 +949,26 @@ test("admin: only owners with MFA can switch ads, and requests are validated", a
   const r = await refused.handler(req({ ...body, unitId: "" }));
   assert.equal(r.status, 409);
   assert.match((await r.json()).error, /add the ad unit ID/);
+});
+
+test("only owners can send a nonempty account warning", async () => {
+  const payload = {
+    action: "decide",
+    kind: "account",
+    id: review,
+    decision: "warn",
+    note: " Update your profile ",
+  };
+  const f = fixture();
+  assert.equal((await f.handler(req(payload))).status, 200);
+  assert.deepEqual(f.calls.find((c) => c.rpc === "admin_warn_account").args, {
+    p_actor: user,
+    p_target: review,
+    p_message: "Update your profile",
+  });
+  assert.equal((await f.handler(req({ ...payload, note: " " }))).status, 400);
+  assert.equal(
+    (await fixture({ role: "moderator" }).handler(req(payload))).status,
+    403,
+  );
 });
