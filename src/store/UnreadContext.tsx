@@ -1,3 +1,4 @@
+import { AccountWarning } from "../components/AccountWarning";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { useAuth } from "./AuthContext";
@@ -70,9 +71,13 @@ export function UnreadProvider({ children }: { children: React.ReactNode }) {
       clearInterval(timer);
     };
   }, [id]);
+  const counts = snapshot.id === id ? snapshot.counts : zero;
   return (
-    <Context.Provider value={snapshot.id === id ? snapshot.counts : zero}>
+    <Context.Provider value={counts}>
       {children}
+      {counts.warning && (
+        <AccountWarning key={counts.warning.id} {...counts.warning} />
+      )}
     </Context.Provider>
   );
 }
