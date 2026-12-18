@@ -3,6 +3,7 @@ import { requireSupabase, isDemoMode } from "./supabase";
 import { mockConversations, mockNotifications } from "../data/mock";
 
 export type UnreadCounts = {
+  warning?: { id: string; message: string };
   messages: number;
   notifications: number;
   activity: number;
@@ -20,7 +21,9 @@ export async function getUnreadCounts(myId?: string): Promise<UnreadCounts> {
       activity: messages + unread.filter((n) => n.kind !== "message").length,
     };
   }
-  const { data, error } = await requireSupabase().rpc("unread_counts");
+  const { data, error } = await requireSupabase().rpc(
+    myId ? "unread_with_warning" : "unread_counts",
+  );
   if (error) throw new Error(error.message);
   const messages = Number(data.messages),
     notifications = Number(data.notifications);
@@ -28,5 +31,11 @@ export async function getUnreadCounts(myId?: string): Promise<UnreadCounts> {
     messages,
     notifications,
     activity: messages + Number(data.other_notifications),
+    ...(myId &&
+    data.warning?.userId === myId &&
+    typeof data.warning.id === "string" &&
+    typeof data.warning.message === "string"
+      ? { warning: { id: data.warning.id, message: data.warning.message } }
+      : {}),
   };
 }
