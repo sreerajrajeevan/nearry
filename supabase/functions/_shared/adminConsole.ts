@@ -412,7 +412,7 @@ export function createAdminConsoleHandler(
             actor_id: user.id,
             action: "account:view",
             target_id: payload.id,
-            note: null,
+            note: "",
           }),
         );
         return json(detail, 200, origin);
@@ -443,7 +443,7 @@ export function createAdminConsoleHandler(
               actor_id: user.id,
               action: "proof:view-selfie",
               target_id: payload.id,
-              note: null,
+              note: "",
             }),
           );
           const signed = checked<any>(
@@ -492,7 +492,7 @@ export function createAdminConsoleHandler(
             actor_id: user.id,
             action: "proof:view-business",
             target_id: payload.id,
-            note: null,
+            note: "",
           }),
         );
         const signed = checked<any>(
