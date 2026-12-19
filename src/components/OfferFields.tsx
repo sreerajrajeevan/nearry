@@ -10,6 +10,7 @@ import {
 import { MAX_PLACES, settledPlaces, typedPlaces } from "../utils/slotPlaces";
 import { colors, typography, weight } from "../theme";
 import { Icon } from "./Icon";
+import { Button } from "./Button";
 import { Alert } from "../services/appAlert";
 
 export const SLOT_MINUTES = [30, 45, 60, 90, 120] as const;
@@ -291,3 +292,33 @@ const styles = StyleSheet.create({
     backgroundColor: colors.amberBright,
   },
 });
+
+export function OfferModePicker({
+  walkIn,
+  onChange,
+}: {
+  walkIn: boolean;
+  onChange: (walkIn: boolean) => void;
+}) {
+  return (
+    <FormSection
+      title="How customers use this offer"
+      hint={
+        walkIn
+          ? "For memberships, walk-in discounts and deals redeemed at your venue."
+          : "For courts, appointments and services that reserve a specific time."
+      }
+    >
+      <Button
+        title="Visit without booking"
+        variant={walkIn ? "solid" : "secondary"}
+        onPress={() => onChange(true)}
+      />
+      <Button
+        title="Book a time slot"
+        variant={walkIn ? "secondary" : "solid"}
+        onPress={() => onChange(false)}
+      />
+    </FormSection>
+  );
+}
