@@ -15,14 +15,22 @@ export function formatRupees(cents: number): string {
 }
 
 /** "Free", "₹199 / person", or null when the business listed no price. */
-export function offerPriceLabel(priceCents?: number | null): string | null {
+export function offerPriceLabel(
+  priceCents?: number | null,
+  perYear = false,
+): string | null {
   if (priceCents == null) return null;
-  return priceCents === 0 ? "Free" : `${formatRupees(priceCents)} / person`;
+  return priceCents === 0
+    ? "Free"
+    : `${formatRupees(priceCents)} / ${perYear ? "year" : "person"}`;
 }
 
 /** Short card detail: "₹199 / person", "Free", or "Pay at venue". */
-export function offerPriceShort(priceCents?: number | null): string {
-  return offerPriceLabel(priceCents) ?? "Pay at venue";
+export function offerPriceShort(
+  priceCents?: number | null,
+  perYear = false,
+): string {
+  return offerPriceLabel(priceCents, perYear) ?? "Pay at venue";
 }
 
 /** Total for a booking: 19900 × 2 -> "₹398". Null when free or unpriced. */
@@ -38,6 +46,7 @@ export function bookingTotal(
 export function offerPayment(
   priceCents?: number | null,
   people = 1,
+  perYear = false,
 ): { amount: string; note: string } {
   if (priceCents === 0)
     return { amount: "Free", note: "Nothing to pay. Just show up on time." };
@@ -47,7 +56,7 @@ export function offerPayment(
       note: "Ask the business for the price. Nothing is paid in the app.",
     };
   return {
-    amount: `${formatRupees(priceCents)} / person`,
+    amount: offerPriceLabel(priceCents, perYear)!,
     note:
       people > 1
         ? `${bookingTotal(priceCents, people)} for ${people} people, to be paid at the venue. Nothing is paid in the app.`
