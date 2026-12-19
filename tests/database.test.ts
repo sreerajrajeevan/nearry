@@ -8581,3 +8581,43 @@ test("walk-in offers never create booking slots and draft format can be changed"
   );
   assert.equal(await slotCount(), 0);
 });
+
+test("a limited annual offer shares quantity across the whole promotion", async () => {
+  const business = await auditBusiness();
+  const buyer = await corePersonal();
+  const anotherBuyer = await corePersonal();
+  const id = (
+    await asUser<any>(business, (tx) =>
+      tx.query(
+        `insert into offers(business_id,title,description,starts_at,ends_at,slot_capacity,slot_minutes,
+                            walk_in,price_per_year,price_cents,max_redemptions,status)
+         values($1,'Annual gym membership','Pay at the venue',now()-interval '1 hour',now()+interval '2 weeks',
+                1,15,true,true,999900,1,'live')
+         returning id`,
+        [business],
+      ),
+    )
+  ).rows[0].id;
+  const claim = (customer: string) =>
+    asUser(customer, (tx) => tx.query("select claim_walk_in_offer($1)", [id]));
+  await claim(buyer);
+  await claim(buyer);
+  await assert.rejects(claim(anotherBuyer), /All spots have been claimed/);
+  const ownClaims = (customer: string) =>
+    asUser<any>(customer, (tx) =>
+      tx.query("select offer_id from walk_in_offer_claims where offer_id=$1", [
+        id,
+      ]),
+    );
+  assert.equal((await ownClaims(buyer)).rows.length, 1);
+  assert.equal((await ownClaims(anotherBuyer)).rows.length, 0);
+  const { rows } = await db.query(
+    "select redemptions,price_per_year,walk_in from discovery_offers where id=$1",
+    [id],
+  );
+  assert.deepEqual(rows[0], {
+    redemptions: 1,
+    price_per_year: true,
+    walk_in: true,
+  });
+});
