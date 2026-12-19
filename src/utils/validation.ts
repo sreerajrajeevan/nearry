@@ -68,6 +68,7 @@ export function isValidBusinessName(name: string): boolean {
 }
 
 export type OfferDraft = {
+  walkIn?: boolean;
   title: string;
   description: string;
   discountPct?: number | null;
@@ -121,6 +122,11 @@ export function validateOfferInput(
     return "Enter a valid price of zero or more.";
   if (input.priceCents != null && input.priceCents > 2_147_483_647)
     return "This price is too large. Enter a smaller amount.";
+  if (input.walkIn) {
+    return ends - starts > 31 * 86400000 || ends - starts < 15 * 60000
+      ? "Choose an offer validity period between 15 minutes and 31 days."
+      : null;
+  }
   if (
     !Number.isInteger(input.slotCapacity) ||
     input.slotCapacity < 1 ||
