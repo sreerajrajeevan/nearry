@@ -125,10 +125,6 @@ export function legalSections(
       body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google is used when you choose Google sign-in. Sentry receives crash reports and speed measurements when reporting is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
     },
     {
-      title: "Sign in with Apple",
-      body: "If you choose Sign in with Apple, Apple shares an account identifier and the email address you choose to share, which can be an Apple relay address. If you provide your name, we use it to set up your profile. When you delete your account, Nearry asks Apple to revoke its access.",
-    },
-    {
       title: "Retention and account deletion",
       body: "Active account data remains while needed to operate your account. Request deletion from Safety & privacy by typing DELETE. The account is deactivated, upcoming plans and bookings are cancelled, participation is withdrawn and a background worker removes stored files before deleting the sign-in account and related records. Shared conversations are removed when an account is deleted. Reports involving that account are removed. Resolved reports for other accounts are normally removed after 90 days. Delivery receipts are retained for up to 30 days. Temporary caches, provider logs and backups may retain copies until their normal expiry; these are not used as active account data.",
     },
@@ -139,6 +135,10 @@ export function legalSections(
     {
       title: "Security and age",
       body: "We use authenticated access, database permissions and restricted server workers to protect data. No service can guarantee absolute security. Nearry is intended for people aged 18 and over; do not create an account if you are under 18. Contact support if an underage account or exposed information needs review.",
+    },
+    {
+      title: "Sign in with Apple",
+      body: "If you choose Sign in with Apple, Apple shares an account identifier and the email address you choose to share, which can be an Apple relay address. If you provide your name, we use it to set up your profile. When you delete your account, Nearry asks Apple to revoke its access.",
     },
     {
       title: "Updates and contact",
