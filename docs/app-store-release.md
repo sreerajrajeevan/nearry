@@ -1,9 +1,8 @@
 # App Store release checklist
 
-Everything the code can do is done on the `release/app-store` branch. This page
-lists what can only happen once the Apple Developer account exists, in order.
-Do not tick an item just because the code for it exists: check it on a real
-iPhone build.
+The `release/app-store` branch contains the iOS release changes. Verify the
+unsigned simulator build before enrollment, then verify Apple services on a
+signed TestFlight build.
 
 ## What the app already handles
 
@@ -18,6 +17,26 @@ iPhone build.
 | Export compliance | `ITSAppUsesNonExemptEncryption = NO` (standard HTTPS only) |
 | 3.1 Payments | No digital goods are sold; offers are paid at the venue (real-world services), so no In-App Purchase is needed |
 | 2.1 Reviewer access | Password review accounts (personal + business) and a sample booking pass |
+
+## Before enrollment
+
+Generate the app icons, then build the unsigned app for the simulator.
+
+```sh
+npm run assets
+eas build -p ios --profile ios-simulator
+```
+
+Use the build ID shown by EAS to install that artifact on a Mac with Xcode and
+an iPhone Simulator runtime.
+
+```sh
+eas build:run -p ios --id <simulator-build-id>
+```
+
+The profile uses the EAS preview environment. With no backend settings it opens
+in demo mode, which is enough to check launch and navigation. Use TestFlight
+for real sign-in, Apple token revocation, push notifications and release signing.
 
 ## 1. Apple Developer account
 
@@ -59,7 +78,7 @@ Then:
 
 ```sh
 eas build -p ios --profile production   # EAS creates certificates and the push key
-eas submit -p ios --latest              # uploads to App Store Connect / TestFlight
+eas submit -p ios --id <signed-production-build-id>
 ```
 
 Let EAS create the distribution certificate, provisioning profile and the push
