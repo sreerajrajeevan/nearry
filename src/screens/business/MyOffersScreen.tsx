@@ -278,7 +278,7 @@ export function MyOffersScreen({ navigation }: Props) {
                     {offer.walkIn
                       ? offer.maxRedemptions == null
                         ? "Walk-in offer"
-                        : `${Math.max(0, offer.maxRedemptions - offer.redemptions)} of ${offer.maxRedemptions} left`
+                        : `${offer.redemptions} claimed · ${Math.max(0, offer.maxRedemptions - offer.redemptions)} left`
                       : `${offer.activeBookings ?? offer.redemptions} booking${(offer.activeBookings ?? offer.redemptions) === 1 ? "" : "s"}`}
                   </Text>
                 </View>
