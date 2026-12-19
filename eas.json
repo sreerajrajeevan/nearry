@@ -38,6 +38,15 @@
         "NEARRY_EMAIL_SENDER_VERIFIED": "true"
       },
       "credentialsSource": "local"
+    },
+    "ios-simulator": {
+      "environment": "preview",
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_SHARE_URL": "https://getnearry.com/open.html"
+      }
     }
   }
 }
