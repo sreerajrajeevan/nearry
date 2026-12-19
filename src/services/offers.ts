@@ -41,6 +41,7 @@ function toDb(
     starts_at: input.startsAt,
     ends_at: input.endsAt,
     venue_id: input.venueId ?? null,
+    ...(input.walkIn && { walk_in: true }),
     slot_capacity: input.slotCapacity,
     slot_minutes: input.slotMinutes ?? 60,
     resource_key: input.resourceKey ?? "default",
@@ -289,6 +290,7 @@ export async function createDraft(
       startsAt: input.startsAt,
       endsAt: input.endsAt,
       venueId: input.venueId,
+      walkIn: input.walkIn ?? false,
       slotCapacity: input.slotCapacity,
       slotMinutes: input.slotMinutes ?? 60,
       resourceKey: input.resourceKey ?? "default",
@@ -359,6 +361,7 @@ export async function updateOffer(
   if (input.startsAt !== undefined) dbPatch.starts_at = input.startsAt;
   if (input.endsAt !== undefined) dbPatch.ends_at = input.endsAt;
   if (input.venueId !== undefined) dbPatch.venue_id = input.venueId ?? null;
+  if (input.walkIn !== undefined) dbPatch.walk_in = input.walkIn;
   if (input.slotCapacity !== undefined)
     dbPatch.slot_capacity = input.slotCapacity;
   if (input.slotMinutes !== undefined) dbPatch.slot_minutes = input.slotMinutes;
@@ -384,6 +387,7 @@ export async function updateOffer(
           : (input.priceCents ?? undefined),
       startsAt: input.startsAt ?? o.startsAt,
       endsAt: input.endsAt ?? o.endsAt,
+      walkIn: input.walkIn ?? o.walkIn,
       slotCapacity: input.slotCapacity ?? o.slotCapacity,
       slotMinutes: input.slotMinutes ?? o.slotMinutes,
       resourceKey: input.resourceKey ?? o.resourceKey,

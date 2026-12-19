@@ -8,6 +8,7 @@ import {
   SlotFields,
   SpotlightToggle,
   AutoConfirmToggle,
+  OfferModePicker,
 } from "../../components/OfferFields";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -99,6 +100,7 @@ export function CreateOfferScreen({ navigation }: Props) {
   const [resource, setResource] = useState("Main");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState<string | null>(null);
   const [isSpotlight, setIsSpotlight] = useState(false);
+  const [walkIn, setWalkIn] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [formError, setFormError] = useState("");
@@ -182,7 +184,7 @@ export function CreateOfferScreen({ navigation }: Props) {
   const buildInput = (): NewOfferInput | null => {
     setFormError("");
     if (!startsAtDate || !endsAtDate) {
-      setFormError("Pick a start and end for the booking window.");
+      setFormError("Pick a start and end for the offer.");
       return null;
     }
     const startsAt = startsAtDate;
@@ -198,12 +200,13 @@ export function CreateOfferScreen({ navigation }: Props) {
       priceCents,
       startsAt: startsAt.toISOString(),
       endsAt: endsAt.toISOString(),
-      slotCapacity: Number(capacity),
-      slotMinutes: Number(duration),
-      resourceKey: resource.trim(),
+      walkIn,
+      slotCapacity: walkIn ? 1 : Number(capacity),
+      slotMinutes: walkIn ? 15 : Number(duration),
+      resourceKey: walkIn ? "Main" : resource.trim(),
       coverPhotoUrl,
       isSpotlight,
-      autoConfirm,
+      autoConfirm: !walkIn && autoConfirm,
     };
     const err = validateOfferInput(input);
     if (err) {
@@ -238,6 +241,7 @@ export function CreateOfferScreen({ navigation }: Props) {
       setCapacity("10");
       setAutoConfirm(false);
       setDuration("60");
+      setWalkIn(false);
       navigation.navigate("Dashboard");
     } catch (e) {
       const reason = (e instanceof Error ? e.message : "Please retry.").trim();
@@ -266,7 +270,10 @@ export function CreateOfferScreen({ navigation }: Props) {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
-        <PageHeading greeting="Fill a quiet slot" title="New offer" />
+        <PageHeading
+          greeting="Give people a reason to visit"
+          title="New offer"
+        />
 
         <FormSection
           title="Venue"
@@ -361,9 +368,14 @@ export function CreateOfferScreen({ navigation }: Props) {
           </View>
           <SpotlightToggle value={isSpotlight} onChange={setIsSpotlight} />
         </FormSection>
+        <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
         <FormSection
-          title="When people can book"
-          hint="Slots are created between the start and the end."
+          title={walkIn ? "Offer validity" : "When people can book"}
+          hint={
+            walkIn
+              ? "Choose when customers can use the offer at your venue."
+              : "Slots are created between the start and the end."
+          }
         >
           <View style={styles.row}>
             <DateTimeField
@@ -413,27 +425,29 @@ export function CreateOfferScreen({ navigation }: Props) {
             onClose={() => setPicker(null)}
           />
         )}
-        <FormSection title="Slots">
-          <Input
-            label="Court or service name"
-            value={resource}
-            onChangeText={setResource}
-            placeholder="Main, Court 1, or a separate service"
-            maxLength={80}
-          />
-          <Text style={{ ...typography.caption, color: colors.textDim }}>
-            Offers with the same court or room name share it, so a booking on
-            one blocks the others at that time. Leave it as Main if this offer
-            doesn't share space.
-          </Text>
-          <SlotFields
-            capacity={capacity}
-            onCapacity={setCapacity}
-            minutes={duration}
-            onMinutes={setDuration}
-          />
-          <AutoConfirmToggle value={autoConfirm} onChange={setAutoConfirm} />
-        </FormSection>
+        {!walkIn && (
+          <FormSection title="Booking slots">
+            <Input
+              label="Court or service name"
+              value={resource}
+              onChangeText={setResource}
+              placeholder="Main, Court 1, or a separate service"
+              maxLength={80}
+            />
+            <Text style={{ ...typography.caption, color: colors.textDim }}>
+              Offers with the same court or room name share it, so a booking on
+              one blocks the others at that time. Leave it as Main if this offer
+              doesn't share space.
+            </Text>
+            <SlotFields
+              capacity={capacity}
+              onCapacity={setCapacity}
+              minutes={duration}
+              onMinutes={setDuration}
+            />
+            <AutoConfirmToggle value={autoConfirm} onChange={setAutoConfirm} />
+          </FormSection>
+        )}
         {formError ? <Text style={styles.formError}>{formError}</Text> : null}
         <Button
           title="Save draft"

@@ -8540,3 +8540,44 @@ test("private account warnings are owner-only, unique until acknowledged and tie
   assert.equal(await ack(member), true);
   assert.equal(await pending(member), null);
 });
+
+test("walk-in offers never create booking slots and draft format can be changed", async () => {
+  const owner = await auditBusiness();
+  const id = (
+    await asUser<any>(owner, (tx) =>
+      tx.query(
+        `insert into offers(business_id,title,description,starts_at,ends_at,slot_capacity,slot_minutes,walk_in,status)
+         values($1,'Gym membership','Valid at the reception',now()+interval '1 hour',now()+interval '2 hours',1,15,true,'draft')
+         returning id`,
+        [owner],
+      ),
+    )
+  ).rows[0].id;
+  const slotCount = async () =>
+    (
+      await db.query(
+        "select count(*)::int as total from offer_slots where offer_id=$1",
+        [id],
+      )
+    ).rows[0].total;
+  const patch = (change: Record<string, unknown>) =>
+    asUser(owner, (tx) =>
+      tx.query("select update_offer($1,$2::jsonb)", [
+        id,
+        JSON.stringify(change),
+      ]),
+    );
+
+  assert.equal(await slotCount(), 0);
+  await patch({ walk_in: false });
+  assert.equal(await slotCount(), 4);
+  await patch({ walk_in: true });
+  assert.equal(await slotCount(), 0);
+  await patch({ status: "live" });
+  assert.equal(await slotCount(), 0);
+  await assert.rejects(
+    patch({ walk_in: false }),
+    /offer type can only change on drafts/,
+  );
+  assert.equal(await slotCount(), 0);
+});

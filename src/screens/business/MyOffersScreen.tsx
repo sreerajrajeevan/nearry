@@ -257,6 +257,9 @@ export function MyOffersScreen({ navigation }: Props) {
                     />
                   </View>
                   {!!deal && <Text style={styles.deal}>{deal}</Text>}
+                  {offer.walkIn && (
+                    <Text style={styles.deal}>No booking needed</Text>
+                  )}
                   <Text style={styles.meta}>
                     {formatWhen(offer.startsAt)} → {formatWhen(offer.endsAt)}
                   </Text>

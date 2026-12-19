@@ -156,7 +156,9 @@ function OfferSlide({
                 ? "Booked"
                 : mine === "requested"
                   ? "Requested"
-                  : "Claim"}
+                  : offer.walkIn
+                    ? "View offer"
+                    : "Claim"}
             </Text>
           </View>
         </PopView>
