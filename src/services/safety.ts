@@ -110,6 +110,8 @@ export type ConversationSafety = {
   /** Set for a spare-tickets chat. */
   ticketId?: string | null;
   contextTitle?: string | null;
+  bookingPass?:
+    import("../navigation/types").PersonalStackParamList["BookingPass"] | null;
   canMessage: boolean;
   blockedByMe: boolean;
 };

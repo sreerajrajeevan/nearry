@@ -61,7 +61,8 @@ export function discoverOffers(
     (offer) =>
       offer.status === "live" &&
       Date.parse(offer.endsAt) > now.getTime() &&
-      (offer.maxRedemptions == null ||
+      (offer.walkIn ||
+        offer.maxRedemptions == null ||
         offer.redemptions < offer.maxRedemptions) &&
       (category === "all" || offerCategory(offer) === category),
   );

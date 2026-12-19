@@ -68,6 +68,9 @@ export function isValidBusinessName(name: string): boolean {
 }
 
 export type OfferDraft = {
+  walkIn?: boolean;
+  maxRedemptions?: number | null;
+  pricePerYear?: boolean;
   title: string;
   description: string;
   discountPct?: number | null;
@@ -103,7 +106,7 @@ export function validateOfferInput(
   const ends = new Date(input.endsAt).getTime();
   if (Number.isNaN(starts) || Number.isNaN(ends))
     return "Start/end times are invalid.";
-  if (!options.allowStarted && starts <= Date.now())
+  if (!input.walkIn && !options.allowStarted && starts <= Date.now())
     return "Start time must be in the future.";
   if (ends <= Date.now()) return "This offer has ended.";
   if (ends <= starts) return "End time must be after the start time.";
@@ -121,6 +124,21 @@ export function validateOfferInput(
     return "Enter a valid price of zero or more.";
   if (input.priceCents != null && input.priceCents > 2_147_483_647)
     return "This price is too large. Enter a smaller amount.";
+  if (input.walkIn) {
+    if (input.pricePerYear && input.priceCents == null)
+      return "Enter the annual membership price.";
+    if (
+      input.maxRedemptions != null &&
+      (!Number.isInteger(input.maxRedemptions) ||
+        input.maxRedemptions < 1 ||
+        input.maxRedemptions > 10000)
+    )
+      return "Enter a total quantity between 1 and 10,000.";
+
+    return ends - starts > 31 * 86400000 || ends - starts < 15 * 60000
+      ? "Choose an offer validity period between 15 minutes and 31 days."
+      : null;
+  }
   if (
     !Number.isInteger(input.slotCapacity) ||
     input.slotCapacity < 1 ||

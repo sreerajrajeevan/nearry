@@ -3,6 +3,7 @@ import {
   BusinessVenueSubmission,
   BusinessVenueState,
   businessVenueError,
+  normalizeBusinessPhone,
 } from "../../utils/businessVenue";
 import { Alert } from "../../services/appAlert";
 import { BackButton } from "../../components/BackButton";
@@ -21,6 +22,7 @@ import type { BusinessStackParamList } from "../../navigation/types";
 import { PageHeading } from "../../components/PageHeading";
 import { Screen } from "../../components/Screen";
 import { Card } from "../../components/Card";
+import { Input } from "../../components/Input";
 import { Button } from "../../components/Button";
 import { Badge } from "../../components/Badge";
 import { Avatar } from "../../components/Avatar";
@@ -36,6 +38,7 @@ import {
   getVerificationState,
   getMyBusinessVenue,
   submitVerificationDoc,
+  pickVerificationProof,
   VerificationState,
 } from "../../services/verification";
 import { getVenue } from "../../services/venues";
@@ -43,8 +46,7 @@ import { Venue } from "../../services/mappers";
 import { isDemoMode } from "../../services/supabase";
 
 const STATUS_COPY: Record<VerificationState, string> = {
-  unverified:
-    "Submit your business proof, address and map location for review.",
+  unverified: "Add your business location, phone number and proof for review.",
   pending: "Under review. You can publish once approved.",
   verified: "Verified. Your offers can go live.",
   rejected: "Update your business proof or location and submit again.",
@@ -82,7 +84,10 @@ export function BusinessProfileScreen({
   });
   const [venueState, setVenueState] = useState<BusinessVenueState | null>(null);
   const [venueLocating, setVenueLocating] = useState(false);
-  const [locationConfirmed, setLocationConfirmed] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [proof, setProof] =
+    useState<Awaited<ReturnType<typeof pickVerificationProof>>>(null);
+  const [pickingProof, setPickingProof] = useState(false);
   const [venueDraft, setVenueDraft] = useState<BusinessVenueSubmission>({
     name: profile?.businessName || "",
     category: String(profile?.businessDetails?.category || ""),
@@ -110,8 +115,10 @@ export function BusinessProfileScreen({
       ]);
       setVerif(latest);
       setVenueState(location);
-      if (!venueInitialized.current && location.submission)
+      if (!venueInitialized.current && location.submission) {
         setVenueDraft(location.submission);
+        setPhone(location.submission.phone ?? "");
+      }
       venueInitialized.current = true;
       // Approval can arrive while this screen is open. Keep the Create gate in sync.
       if (latest.status !== profile.verificationStatus) await refreshProfile();
@@ -144,14 +151,20 @@ export function BusinessProfileScreen({
     submitLock.current = true;
     setBusy("doc");
     try {
-      const validation = businessVenueError(venueDraft);
+      const normalizedPhone = normalizeBusinessPhone(phone);
+      if (!normalizedPhone)
+        throw new Error("Enter a valid business phone number.");
+      if (!proof) throw new Error("Choose a proof photo to upload.");
+      const submission = {
+        ...venueDraft,
+        name: venueDraft.name || name,
+        category: venueDraft.category || category || "Other",
+        phone: normalizedPhone,
+      };
+      const validation = businessVenueError(submission);
       if (validation) throw new Error(validation);
-      if (!locationConfirmed)
-        throw new Error(
-          "Confirm that the address and map pin belong to your business.",
-        );
-      const submitted = await submitVerificationDoc(profile.id, venueDraft);
-      if (!submitted) return;
+      await submitVerificationDoc(profile.id, submission, proof.uri);
+      setProof(null);
       await refreshProfile();
       await load();
       Alert.alert(
@@ -207,28 +220,44 @@ export function BusinessProfileScreen({
             <>
               <BusinessVenueFields
                 value={venueDraft}
-                onChange={(v) => {
-                  setVenueDraft(v);
-                  setLocationConfirmed(false);
-                }}
-                disabled={busy === "doc"}
-                onLocatingChange={(locating) => {
-                  setVenueLocating(locating);
-                  if (locating) setLocationConfirmed(false);
+                onChange={setVenueDraft}
+                disabled={busy === "doc" || pickingProof}
+                onLocatingChange={setVenueLocating}
+              />
+              <Input
+                label="Business phone number"
+                placeholder="e.g. +91 98765 43210"
+                keyboardType="phone-pad"
+                value={phone}
+                onChangeText={setPhone}
+                maxLength={25}
+                editable={busy !== "doc"}
+              />
+              <Text style={styles.verifyDesc}>
+                Only the review team can see this number.
+              </Text>
+              {!!proof && (
+                <Text style={styles.verifyDesc} numberOfLines={1}>
+                  Selected: {proof.fileName || "Proof photo"}
+                </Text>
+              )}
+              <Button
+                title={proof ? "Change proof photo" : "Upload proof photo"}
+                variant="secondary"
+                disabled={busy === "doc" || venueLocating}
+                loading={pickingProof}
+                onPress={async () => {
+                  setPickingProof(true);
+                  try {
+                    const selected = await pickVerificationProof();
+                    if (selected) setProof(selected);
+                  } catch {
+                    Alert.alert("Could not open photos", "Please try again.");
+                  } finally {
+                    setPickingProof(false);
+                  }
                 }}
               />
-              <TouchableOpacity
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: locationConfirmed }}
-                disabled={busy === "doc" || venueLocating}
-                onPress={() => setLocationConfirmed(!locationConfirmed)}
-                style={{ paddingVertical: spacing.md }}
-              >
-                <Text style={styles.verifyDesc}>
-                  {locationConfirmed ? "☑" : "☐"} This is my business’s public
-                  address and exact location. I checked the map pin.
-                </Text>
-              </TouchableOpacity>
             </>
           )}
           {verif.status === "rejected" && verif.note ? (
@@ -236,8 +265,14 @@ export function BusinessProfileScreen({
           ) : null}
           {canSubmit && !isDemoMode() && (
             <Button
-              title="Choose proof & submit for review"
-              disabled={!locationConfirmed || venueLocating}
+              title="Submit for review"
+              disabled={
+                !Number.isFinite(venueDraft.latitude) ||
+                !normalizeBusinessPhone(phone) ||
+                !proof ||
+                venueLocating ||
+                pickingProof
+              }
               variant="secondary"
               loading={busy === "doc"}
               onPress={onSubmitDoc}

@@ -28,6 +28,10 @@ export function OfferRow({
   });
   // After booking, say so instead of inviting another booking.
   const mine = useMyOfferStatus(offer.id);
+  const remaining =
+    offer.walkIn && offer.maxRedemptions != null
+      ? Math.max(0, offer.maxRedemptions - offer.redemptions)
+      : null;
   const category = postCategory({
     title: `${offer.title} ${offer.description}`,
     tags: [],
@@ -47,7 +51,12 @@ export function OfferRow({
               : "tag"
       }
       title={offer.title}
-      meta={[offer.businessName, formatWhen(offer.startsAt)]
+      meta={[
+        offer.businessName,
+        offer.walkIn
+          ? `Until ${new Date(offer.endsAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
+          : formatWhen(offer.startsAt),
+      ]
         .filter(Boolean)
         .join(" · ")}
       locationLabel={[distance.venueName, distance.label]
@@ -56,13 +65,20 @@ export function OfferRow({
       location={
         <CardLocation name={distance.venueName} distance={distance.label} />
       }
-      detail={offerPriceShort(offer.priceCents)}
+      detail={[
+        offerPriceShort(offer.priceCents, offer.pricePerYear),
+        remaining == null ? null : remaining ? `${remaining} left` : "Sold out",
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       action={
-        mine === "booked"
-          ? "Booked"
-          : mine === "requested"
-            ? "Requested"
-            : "Choose a time"
+        offer.walkIn
+          ? "View offer"
+          : mine === "booked"
+            ? "Booked"
+            : mine === "requested"
+              ? "Requested"
+              : "Choose a time"
       }
       onPress={onPress}
     />

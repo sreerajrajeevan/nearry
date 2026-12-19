@@ -44,7 +44,7 @@ function offerHeadline(offer: Offer) {
     ? `${offer.discountPct}% OFF`
     : offer.priceCents === 0
       ? "FREE"
-      : offerPriceLabel(offer.priceCents);
+      : offerPriceLabel(offer.priceCents, offer.pricePerYear);
 }
 
 function OfferSlide({
@@ -73,7 +73,7 @@ function OfferSlide({
     km: distanceKm,
     origin: distanceOrigin,
   });
-  const price = offerPriceLabel(offer.priceCents);
+  const price = offerPriceLabel(offer.priceCents, offer.pricePerYear);
   return (
     <MotionPressable
       onPress={onPress}
@@ -167,7 +167,9 @@ function OfferSlide({
                 ? "Booked"
                 : mine === "requested"
                   ? "Requested"
-                  : "Claim"}
+                  : offer.walkIn
+                    ? "View offer"
+                    : "Claim"}
             </Text>
           </View>
         </PopView>

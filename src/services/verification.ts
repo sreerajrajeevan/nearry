@@ -39,25 +39,25 @@ function base64ToBytes(b64: string): Uint8Array {
   return new Uint8Array(bytes);
 }
 
-/**
- * Pick a proof document (business license, etc.) and upload it to private
- * storage, then mark the business as pending review. Returns the storage path.
- */
+export async function pickVerificationProof(): Promise<ImagePicker.ImagePickerAsset | null> {
+  assertLive("submit verification");
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ["images"],
+    quality: 0.7,
+  });
+  return result.canceled ? null : (result.assets[0] ?? null);
+}
+
+/** Upload the selected proof privately and submit it together with the reviewed location. */
 export async function submitVerificationDoc(
   businessId: string,
   venue: BusinessVenueSubmission,
-): Promise<string | null> {
+  uri: string,
+): Promise<string> {
   assertLive("submit verification");
   if (useMock()) throw new Error("Verification needs the backend configured.");
   const validation = businessVenueError(venue);
   if (validation) throw new Error(validation);
-
-  const picked = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ["images"],
-    quality: 0.7,
-  });
-  if (picked.canceled || !picked.assets[0]) return null;
-  const uri = picked.assets[0].uri;
 
   let bytes: Uint8Array;
   if (Platform.OS === "web") {

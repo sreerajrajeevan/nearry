@@ -7,6 +7,7 @@ export type BusinessVenueSubmission = {
   latitude: number;
   longitude: number;
   source: "device" | "manual";
+  phone?: string;
 };
 export function businessVenueError(v: BusinessVenueSubmission): string | null {
   for (const [label, value, min, max] of [
@@ -43,3 +44,8 @@ export type BusinessVenueState = {
   } | null;
   submission: BusinessVenueSubmission | null;
 };
+
+export function normalizeBusinessPhone(value: string): string | null {
+  const phone = value.trim().replace(/[\s().-]/g, "");
+  return /^\+?[0-9]{7,15}$/.test(phone) ? phone : null;
+}

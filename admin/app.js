@@ -1103,6 +1103,7 @@ function openReview(id, kind) {
         venue.address,
         venue.area,
         `${venue.latitude}, ${venue.longitude}`,
+        ...(venue.phone ? [`Business phone: ${venue.phone}`] : []),
       ].join("\n")
     : "No venue was submitted. Ask the business to update Nearry and resubmit with its address and location. This request cannot be approved.";
   $("venue-map").hidden = !hasVenue;

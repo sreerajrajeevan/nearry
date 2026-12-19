@@ -5152,6 +5152,25 @@ test("booking passes: issued on confirmation, checked in once by the offer's bus
   );
   const pass = await code();
   assert.match(pass, /^NR-[A-HJ-NP-Z2-9]{6}$/);
+  const chatRows = (
+    await db.query("select id from conversations where booking_id=$1", [
+      booking_id,
+    ])
+  ).rows;
+  assert.equal(chatRows.length, 1);
+  const chatSafety = (who: string) =>
+    asUser(
+      who,
+      async (tx) =>
+        (await tx.query("select conversation_safety($1) r", [chatRows[0].id]))
+          .rows[0].r,
+    );
+  const customerChat = await chatSafety(customer);
+  assert.equal(customerChat.bookingPass.code, pass);
+  assert.equal(customerChat.bookingPass.offerTitle, "Audit haircut");
+  assert.ok(customerChat.bookingPass.businessName);
+  assert.equal((await chatSafety(business)).bookingPass, null);
+  assert.equal(await chatSafety(rival), null);
   // Another business, or the customer, learns nothing about the booking.
   for (const who of [rival, customer]) {
     const r = await checkIn(who, pass);
@@ -5174,6 +5193,7 @@ test("booking passes: issued on confirmation, checked in once by the offer's bus
   const again = await checkIn(business, pass.slice(3), true);
   assert.equal(again.result, "already");
   assert.ok(again.checked_in_at);
+  assert.ok((await chatSafety(customer)).bookingPass.checkedInAt);
   // Nobody can mark a check-in or change a pass directly.
   for (const who of [customer, business])
     await assert.rejects(
@@ -8539,4 +8559,85 @@ test("private account warnings are owner-only, unique until acknowledged and tie
   assert.equal(await ack(owner), false);
   assert.equal(await ack(member), true);
   assert.equal(await pending(member), null);
+});
+
+test("walk-in offers never create booking slots and draft format can be changed", async () => {
+  const owner = await auditBusiness();
+  const id = (
+    await asUser<any>(owner, (tx) =>
+      tx.query(
+        `insert into offers(business_id,title,description,starts_at,ends_at,slot_capacity,slot_minutes,walk_in,status)
+         values($1,'Gym membership','Valid at the reception',now()+interval '1 hour',now()+interval '2 hours',1,15,true,'draft')
+         returning id`,
+        [owner],
+      ),
+    )
+  ).rows[0].id;
+  const slotCount = async () =>
+    (
+      await db.query(
+        "select count(*)::int as total from offer_slots where offer_id=$1",
+        [id],
+      )
+    ).rows[0].total;
+  const patch = (change: Record<string, unknown>) =>
+    asUser(owner, (tx) =>
+      tx.query("select update_offer($1,$2::jsonb)", [
+        id,
+        JSON.stringify(change),
+      ]),
+    );
+
+  assert.equal(await slotCount(), 0);
+  await patch({ walk_in: false });
+  assert.equal(await slotCount(), 4);
+  await patch({ walk_in: true });
+  assert.equal(await slotCount(), 0);
+  await patch({ status: "live" });
+  assert.equal(await slotCount(), 0);
+  await assert.rejects(
+    patch({ walk_in: false }),
+    /offer type can only change on drafts/,
+  );
+  assert.equal(await slotCount(), 0);
+});
+
+test("a limited annual offer shares quantity across the whole promotion", async () => {
+  const business = await auditBusiness();
+  const buyer = await corePersonal();
+  const anotherBuyer = await corePersonal();
+  const id = (
+    await asUser<any>(business, (tx) =>
+      tx.query(
+        `insert into offers(business_id,title,description,starts_at,ends_at,slot_capacity,slot_minutes,
+                            walk_in,price_per_year,price_cents,max_redemptions,status)
+         values($1,'Annual gym membership','Pay at the venue',now()-interval '1 hour',now()+interval '2 weeks',
+                1,15,true,true,999900,1,'live')
+         returning id`,
+        [business],
+      ),
+    )
+  ).rows[0].id;
+  const claim = (customer: string) =>
+    asUser(customer, (tx) => tx.query("select claim_walk_in_offer($1)", [id]));
+  await claim(buyer);
+  await claim(buyer);
+  await assert.rejects(claim(anotherBuyer), /All spots have been claimed/);
+  const ownClaims = (customer: string) =>
+    asUser<any>(customer, (tx) =>
+      tx.query("select offer_id from walk_in_offer_claims where offer_id=$1", [
+        id,
+      ]),
+    );
+  assert.equal((await ownClaims(buyer)).rows.length, 1);
+  assert.equal((await ownClaims(anotherBuyer)).rows.length, 0);
+  const { rows } = await db.query(
+    "select redemptions,price_per_year,walk_in from discovery_offers where id=$1",
+    [id],
+  );
+  assert.deepEqual(rows[0], {
+    redemptions: 1,
+    price_per_year: true,
+    walk_in: true,
+  });
 });
