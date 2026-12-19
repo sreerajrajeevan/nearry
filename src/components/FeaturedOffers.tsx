@@ -41,7 +41,7 @@ function offerHeadline(offer: Offer) {
     ? `${offer.discountPct}% OFF`
     : offer.priceCents === 0
       ? "FREE"
-      : offerPriceLabel(offer.priceCents);
+      : offerPriceLabel(offer.priceCents, offer.pricePerYear);
 }
 
 function OfferSlide({
@@ -156,7 +156,9 @@ function OfferSlide({
                 ? "Booked"
                 : mine === "requested"
                   ? "Requested"
-                  : "Claim"}
+                  : offer.walkIn
+                    ? "View offer"
+                    : "Claim"}
             </Text>
           </View>
         </PopView>
