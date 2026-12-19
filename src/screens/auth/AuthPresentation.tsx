@@ -1,3 +1,4 @@
+import * as AppleAuthentication from "expo-apple-authentication";
 import React from "react";
 import { emailOtpEnabled } from "../../utils/authAvailability";
 import { StyleSheet, Text, View } from "react-native";
@@ -29,9 +30,9 @@ type Props = {
   code: string;
   sentTo: string | null;
   error: string | null;
-  errorFor: "email" | "google" | "reviewer";
+  errorFor: "email" | "google" | "apple" | "reviewer";
   busy: boolean;
-  pendingAction: "send" | "verify" | "google" | "reviewer" | null;
+  pendingAction: "send" | "verify" | "google" | "apple" | "reviewer" | null;
   resendSeconds: number;
   configured: boolean;
   setEmail: (value: string) => void;
@@ -39,6 +40,8 @@ type Props = {
   sendCode: () => Promise<void>;
   confirmCode: () => Promise<void>;
   google: () => Promise<void>;
+  /** Sign in with Apple; set only on iPhones that support it. */
+  apple?: () => Promise<void>;
   changeEmail: () => void;
   onBack: () => void;
   onTerms: () => void;
@@ -46,7 +49,8 @@ type Props = {
 };
 
 /**
- * One simple screen for signing in and signing up: Google, or an email code.
+ * One simple screen for signing in and signing up: Apple (iPhone), Google,
+ * or an email code.
  * The same steps work for new and returning people.
  */
 export function AuthPresentation(p: Props) {
@@ -118,6 +122,33 @@ export function AuthPresentation(p: Props) {
 
       {!code && !p.reviewerMode && (
         <>
+          {p.apple && (
+            <View
+              style={[styles.apple, off && { opacity: 0.6 }]}
+              pointerEvents={off ? "none" : "auto"}
+              accessibilityState={{
+                disabled: off,
+                busy: p.pendingAction === "apple",
+              }}
+            >
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={
+                  AppleAuthentication.AppleAuthenticationButtonType.CONTINUE
+                }
+                buttonStyle={
+                  AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+                }
+                cornerRadius={16}
+                style={styles.appleButton}
+                onPress={() => void p.apple?.()}
+              />
+            </View>
+          )}
+          {p.error && p.errorFor === "apple" && (
+            <Text accessibilityRole="alert" style={ob.error}>
+              {p.error}
+            </Text>
+          )}
           <MotionPressable
             accessibilityRole="button"
             accessibilityLabel="Continue with Google"
@@ -282,6 +313,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 24,
   },
+  apple: { marginBottom: 12 },
+  appleButton: { width: "100%", height: 56 },
   google: {
     minHeight: 56,
     borderWidth: 1,

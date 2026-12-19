@@ -1,4 +1,9 @@
 import { Alert } from "../../services/appAlert";
+import {
+  appleRevokeCode,
+  revokeApple,
+  usesAppleSignIn,
+} from "../../services/appleAuth";
 import { EmptyState } from "../../components/EmptyState";
 import {
   AccountMenuGroup,
@@ -345,6 +350,11 @@ export function DeleteAccountScreen({ navigation }: { navigation: Nav }) {
     setBusy(true);
     setError("");
     try {
+      const appleCode = (await usesAppleSignIn())
+        ? await appleRevokeCode()
+        : undefined;
+      // Accounts made with Apple: revoke Nearry's Apple access first.
+      if (appleCode) await revokeApple(appleCode);
       await requestAccountDeletion(confirmation);
       setRequested(true);
       await refreshProfile();

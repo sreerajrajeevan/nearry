@@ -59,6 +59,8 @@ const KEEP_TABLES = [
   "admin_console_members",
   "place_search_usage",
   "spatial_ref_sys",
+  // The offensive-words list is configuration, not test data.
+  "blocked_terms",
   // App release settings are configuration, not test data.
   "app_release_config",
   "app_ad_settings",

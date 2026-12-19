@@ -143,7 +143,7 @@ export function ScanPassScreen() {
               <View style={styles.askBox}>
                 <Icon name="camera" size={28} color={colors.amberDeep} />
                 <Text style={styles.askText}>
-                  Allow the camera to scan customers' passes.
+                  Use the camera to scan customers' passes.
                 </Text>
                 {permission?.canAskAgain === false ? (
                   <Text style={styles.line}>
@@ -152,7 +152,7 @@ export function ScanPassScreen() {
                   </Text>
                 ) : (
                   <Button
-                    title="Allow camera"
+                    title="Continue"
                     variant="secondary"
                     onPress={() => void requestPermission()}
                   />

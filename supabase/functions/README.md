@@ -14,6 +14,9 @@ Hosted Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to funct
 | `RESEND_API_KEY`               | notify-verification         | Resend email API key                                                                 |
 | `ADMIN_EMAIL`                  | notify-verification         | The reviewer recipient                                                               |
 | `VERIFICATION_FROM_EMAIL`      | notify-verification         | A sender allowed by your Resend account, e.g. `Nearry <review@your-verified-domain>` |
+| `APPLE_TEAM_ID`                | revoke-apple                | Apple Developer Team ID (10 characters)                                              |
+| `APPLE_KEY_ID`                 | revoke-apple                | Key ID of the Sign in with Apple key (.p8)                                           |
+| `APPLE_PRIVATE_KEY`            | revoke-apple                | Full contents of the .p8 key; without these three, revocation is skipped            |
 
 Deploy from the project root:
 
@@ -21,9 +24,10 @@ Deploy from the project root:
 supabase functions deploy send-push --no-verify-jwt
 supabase functions deploy notify-verification --no-verify-jwt
 supabase functions deploy review-verification --no-verify-jwt
+supabase functions deploy revoke-apple
 ```
 
-JWT verification is disabled because schedulers and emailed links do not carry a user's JWT. The two workers require their exact `x-dispatch-secret` header. The old public review endpoint is a static dashboard handoff; it performs no database reads, proof signing or decisions. Admin actions require the dashboard's authenticated allowlist and MFA checks. Do not disable these application checks.
+`revoke-apple` keeps JWT verification on: the app calls it as the signed-in person just before account deletion, with a fresh Apple authorization code, and it revokes Nearry's Apple access (App Review guideline 5.1.1(v)). For the other functions, JWT verification is disabled because schedulers and emailed links do not carry a user's JWT. The two workers require their exact `x-dispatch-secret` header. The old public review endpoint is a static dashboard handoff; it performs no database reads, proof signing or decisions. Admin actions require the dashboard's authenticated allowlist and MFA checks. Do not disable these application checks.
 
 ## Scheduler
 

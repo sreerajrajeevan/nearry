@@ -35,7 +35,11 @@ import {
 import { unregisterPushToken } from "../services/notifications";
 import { POLICY_VERSION } from "../utils/legal";
 import { acceptCurrentTerms, AGREEMENT_REQUIRED } from "../services/terms";
-import { completePersonalProfile as savePersonalDetails } from "../services/profile";
+import {
+  completePersonalProfile as savePersonalDetails,
+  updateProfile,
+} from "../services/profile";
+import { signInWithApple } from "../services/appleAuth";
 import { RequestVersion } from "../utils/requestVersion";
 import type { OnboardingPreferences } from "../utils/onboarding";
 import { AccountChoiceStore } from "../services/accountChoice";
@@ -85,6 +89,7 @@ type AuthState = {
   ) => Promise<void>;
   verifyOtp: (email: string, code: string) => Promise<void>;
   signInGoogle: (accountType: AccountType) => Promise<void>;
+  signInApple: (accountType: AccountType) => Promise<void>;
   signOut: (localOnly?: boolean) => Promise<void>;
   enterDemoMode: (accountType?: AccountType) => void;
   exitDemoMode: () => void;
@@ -369,7 +374,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
   async function remember(
     role: AccountType,
-    flow: "email" | "google",
+    flow: "email" | "google" | "apple",
     email?: string,
   ) {
     setIntendedRole(role);
@@ -599,6 +604,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             } catch (e) {
               // Retain the choice if sign-in succeeded but profile loading failed;
               // Retry can finish setup without showing the account picker again.
+              if (!authenticated && !sessionRef.current) {
+                await accountChoices.clear();
+                await AsyncStorage.removeItem("nearry.pendingRole");
+              }
+              throw e;
+            }
+          }),
+        signInApple: (role) =>
+          action(async () => {
+            await remember(role, "apple");
+            let authenticated = false;
+            try {
+              const { userId, name } = await signInWithApple(role);
+              authenticated = true;
+              // Apple shares the name once; use it instead of a hidden-email ID.
+              if (name)
+                await updateProfile(userId, { displayName: name }).catch(
+                  () => undefined,
+                );
+              await refreshAuthenticatedProfile(userId);
+            } catch (e) {
               if (!authenticated && !sessionRef.current) {
                 await accountChoices.clear();
                 await AsyncStorage.removeItem("nearry.pendingRole");

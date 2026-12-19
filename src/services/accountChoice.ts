@@ -10,7 +10,7 @@ type Choice = {
   version: 1;
   id: string;
   role: AccountType;
-  flow: "email" | "google";
+  flow: "email" | "google" | "apple";
   email?: string;
   created: number;
 };
@@ -70,7 +70,7 @@ export class AccountChoiceStore {
       typeof choice.id !== "string" ||
       !choice.id ||
       !["personal", "business"].includes(choice.role) ||
-      !["email", "google"].includes(choice.flow) ||
+      !["email", "google", "apple"].includes(choice.flow) ||
       !Number.isFinite(choice.created) ||
       choice.created > this.clock() ||
       this.clock() - choice.created > MAX_AGE

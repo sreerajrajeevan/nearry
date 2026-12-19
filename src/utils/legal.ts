@@ -137,6 +137,10 @@ export function legalSections(
       body: "We use authenticated access, database permissions and restricted server workers to protect data. No service can guarantee absolute security. Nearry is intended for people aged 18 and over; do not create an account if you are under 18. Contact support if an underage account or exposed information needs review.",
     },
     {
+      title: "Sign in with Apple",
+      body: "If you choose Sign in with Apple, Apple shares an account identifier and the email address you choose to share, which can be an Apple relay address. If you provide your name, we use it to set up your profile. When you delete your account, Nearry asks Apple to revoke its access.",
+    },
+    {
       title: "Updates and contact",
       body: `Material changes to these terms and this notice will be shown in the app. ${contact}`,
     },
