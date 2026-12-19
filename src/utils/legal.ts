@@ -2,7 +2,7 @@ export type LegalPage = "privacy" | "terms" | "child-safety";
 export const POLICY_VERSION = "2026-10-19";
 export function legalUpdated(page: LegalPage): string {
   if (page === "terms") return "19 October 2026";
-  return page === "privacy" ? "13 December 2026" : "24 November 2026";
+  return page === "privacy" ? "16 December 2026" : "24 November 2026";
 }
 export function legalTitle(page: LegalPage): string {
   return page === "privacy"
@@ -90,7 +90,7 @@ export function legalSections(
     },
     {
       title: "Account and activity data",
-      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google or Apple sign-in provides identity information through Supabase Auth. With Sign in with Apple you can choose to hide your email address, and Apple shares your name only if you allow it. We do not ask for a phone number or store a Google or Apple password. Posts, uploads, requests, bookings, chat messages (including voice messages you record and photos you send in spare-tickets chats), reports, blocks and notification read states are stored to operate those features. The microphone is used only while you record a voice message.",
+      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google sign-in provides identity information through Supabase Auth. We do not ask for a phone number or store a Google password. Posts, uploads, requests, bookings, chat messages (including voice messages you record and photos you send in spare-tickets chats), reports, blocks and notification read states are stored to operate those features. The microphone is used only while you record a voice message.",
     },
     {
       title: "Location and permissions",
@@ -110,15 +110,23 @@ export function legalSections(
     },
     {
       title: "How and why data is used",
-      body: "We use data to authenticate you, show relevant activity, manage requests and bookings, deliver messages and notifications, review businesses, moderate abuse and investigate technical problems. Operational logs may contain request metadata needed for security and reliability. The current app has no advertising or cross-app tracking SDK and does not sell your personal data.",
+      body: "We use data to authenticate you, show relevant activity, manage requests and bookings, deliver messages and notifications, review businesses, moderate abuse and investigate technical problems. Operational logs may contain request metadata needed for security and reliability. Nearry does not sell your personal data.",
     },
     {
-      title: "Crash reports",
-      body: "When the app crashes or hits an unexpected error, it sends a crash report to Sentry when crash reporting is configured in that build so we can fix it: the error and where in the app it happened, the app version, device model and operating system, and the screens visited just before. Reports do not include your name, email, account ID, messages, typed text, location or photos, and anything resembling an email address, phone number or coordinates is removed on your phone before sending. Reports are kept for up to 90 days.",
+      title: "Ads",
+      body: "Nearry may show ads from Google AdMob, marked \"Ad\", between plans and offers. Business accounts and chats never show ads. When ads are shown, Google may collect your device's advertising ID, approximate location from your IP address and how you interact with ads, to show, measure and limit them, as described in Google's privacy policy (policies.google.com/technologies/partner-sites). Where the law requires it, for example in the EEA and UK, Nearry asks for your consent first, and you can change it any time under Safety & privacy. You can reset or delete your advertising ID in your phone's settings.",
+    },
+    {
+      title: "Crash and speed reports",
+      body: "When the app crashes or hits an unexpected error, it sends a crash report to Sentry when crash reporting is configured in that build so we can fix it: the error and where in the app it happened, the app version, device model and operating system, and the screens visited just before. Reports do not include your name, email, account ID, messages, typed text, location or photos, and anything resembling an email address, phone number or coordinates is removed on your phone before sending. Reports are kept for up to 90 days. For a sample of about one in ten app sessions, the app also sends speed measurements to Sentry: how long the app takes to open and each screen takes to show, how long requests to our servers take, and whether scrolling stutters. These carry screen names and server addresses with any identifiers, searches and filters removed, never what you typed, viewed or sent.",
     },
     {
       title: "Service providers",
-      body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google or Apple is used when you choose that sign-in; if you delete an account made with Apple, we ask Apple to revoke Nearry’s access. Sentry receives crash reports when reporting is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
+      body: "Supabase provides authentication, database, file storage and server functions. Google Maps Platform or Geoapify provides searched-place suggestions, depending on the configured search provider. Expo and the phone platform’s Apple/Google push services deliver notifications. Resend delivers email sign-in codes through Supabase Auth when email sign-in is enabled, and business-review links to authorised reviewers. Google is used when you choose Google sign-in. Sentry receives crash reports and speed measurements when reporting is configured in the installed build. These providers process relevant data to deliver those services; processing locations depend on the configured provider infrastructure.",
+    },
+    {
+      title: "Sign in with Apple",
+      body: "If you choose Sign in with Apple, Apple shares an account identifier and the email address you choose to share, which can be an Apple relay address. If you provide your name, we use it to set up your profile. When you delete your account, Nearry asks Apple to revoke its access.",
     },
     {
       title: "Retention and account deletion",
