@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import mobileAds, {
   AdsConsent,
   AdsConsentPrivacyOptionsRequirementStatus,
@@ -11,6 +12,7 @@ let ready: Promise<boolean> | null = null;
  * when ads are switched on, so nothing ad-related happens while they're off.
  */
 export function adsReady(): Promise<boolean> {
+  if (Platform.OS !== "android") return Promise.resolve(false);
   ready ??= (async () => {
     try {
       const info = await AdsConsent.gatherConsent();
@@ -28,6 +30,7 @@ export function adsReady(): Promise<boolean> {
 
 /** People in consent regions must be able to change their choice later. */
 export async function adPrivacyChoicesAvailable(): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
   try {
     const info = await AdsConsent.getConsentInfo();
     return (
@@ -40,5 +43,6 @@ export async function adPrivacyChoicesAvailable(): Promise<boolean> {
 }
 
 export async function showAdPrivacyChoices(): Promise<void> {
+  if (Platform.OS !== "android") return;
   await AdsConsent.showPrivacyOptionsForm();
 }

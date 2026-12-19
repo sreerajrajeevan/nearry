@@ -4,7 +4,8 @@ import { ADS_OFF, parseAdSettings, type AdSettings } from "../utils/ads";
 
 /** The admin console's ads switch for this platform. Any failure means no ads. */
 export async function fetchAdSettings(): Promise<AdSettings> {
-  if (Platform.OS !== "android" && Platform.OS !== "ios") return ADS_OFF;
+  // iOS ads require a separate privacy review before enabling ad requests.
+  if (Platform.OS !== "android") return ADS_OFF;
   const db = getSupabase();
   if (!db) return ADS_OFF;
   try {
