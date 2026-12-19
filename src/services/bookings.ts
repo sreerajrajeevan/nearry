@@ -131,6 +131,7 @@ export async function bookOffer(
     throw new Error(`A booking can be for 1 to ${MAX_PARTY_SIZE} people.`);
   if (useMock()) {
     const offer = mockOffers.find((o) => o.id === offerId);
+    if (offer?.walkIn) throw new Error("This offer does not need a booking.");
     const slot = (await listOfferSlots(offerId)).find((s) => s.id === slotId);
     if (!offer || !slot)
       throw new Error("Choose an available slot with enough places.");
@@ -363,7 +364,7 @@ export async function listOfferSlots(
 ): Promise<AvailableSlot[]> {
   if (useMock()) {
     const offer = mockOffers.find((o) => o.id === offerId);
-    if (!offer || offer.status !== "live") return [];
+    if (!offer || offer.walkIn || offer.status !== "live") return [];
     const duration = (offer.slotMinutes ?? 60) * 60_000;
     const start = new Date(offer.startsAt).getTime();
     const end = new Date(offer.endsAt).getTime();
