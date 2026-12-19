@@ -38,6 +38,7 @@ import {
   subscribeToConversation,
 } from "../../services/chat";
 import { Cursor } from "../../utils/pagination";
+import { subscribeToBookings } from "../../services/bookings";
 import { setActiveChat } from "../../services/activeChat";
 import { mergeMessages } from "../../utils/chatMessages";
 import { buildTimeline, type TimelineItem } from "../../utils/chatTimeline";
@@ -155,6 +156,7 @@ export function ConversationScreen({ route, navigation }: Props) {
         conversationId,
         () => void load(),
       );
+      const unsubscribeBookings = subscribeToBookings(() => void load());
       void load();
       const app = AppState.addEventListener("change", (state) => {
         if (state === "active") void load();
@@ -168,6 +170,7 @@ export function ConversationScreen({ route, navigation }: Props) {
         ++visit.current;
         ++generation.current;
         unsubscribe();
+        unsubscribeBookings();
       };
     }, [conversationId, load]),
   );
@@ -360,6 +363,24 @@ export function ConversationScreen({ route, navigation }: Props) {
           >
             <Icon name="shield" size={15} color="#78350F" />
             <Text style={styles.ticketTipText}>{PAY_AFTER_TICKET}</Text>
+          </TouchableOpacity>
+        )}
+        {peer?.bookingPass && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Show booking pass"
+            style={styles.ticketTip}
+            onPress={() => {
+              Keyboard.dismiss();
+              (navigation as any).navigate("BookingPass", peer.bookingPass);
+            }}
+          >
+            <Icon name="calendar" size={16} color={colors.text} />
+            <Text style={styles.ticketTipText}>
+              {peer.bookingPass.checkedInAt
+                ? "View booking pass · checked in"
+                : "Booking confirmed · Show pass"}
+            </Text>
           </TouchableOpacity>
         )}
         <View style={styles.transcript}>

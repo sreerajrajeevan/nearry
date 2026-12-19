@@ -5152,6 +5152,25 @@ test("booking passes: issued on confirmation, checked in once by the offer's bus
   );
   const pass = await code();
   assert.match(pass, /^NR-[A-HJ-NP-Z2-9]{6}$/);
+  const chatRows = (
+    await db.query("select id from conversations where booking_id=$1", [
+      booking_id,
+    ])
+  ).rows;
+  assert.equal(chatRows.length, 1);
+  const chatSafety = (who: string) =>
+    asUser(
+      who,
+      async (tx) =>
+        (await tx.query("select conversation_safety($1) r", [chatRows[0].id]))
+          .rows[0].r,
+    );
+  const customerChat = await chatSafety(customer);
+  assert.equal(customerChat.bookingPass.code, pass);
+  assert.equal(customerChat.bookingPass.offerTitle, "Audit haircut");
+  assert.ok(customerChat.bookingPass.businessName);
+  assert.equal((await chatSafety(business)).bookingPass, null);
+  assert.equal(await chatSafety(rival), null);
   // Another business, or the customer, learns nothing about the booking.
   for (const who of [rival, customer]) {
     const r = await checkIn(who, pass);
@@ -5174,6 +5193,7 @@ test("booking passes: issued on confirmation, checked in once by the offer's bus
   const again = await checkIn(business, pass.slice(3), true);
   assert.equal(again.result, "already");
   assert.ok(again.checked_in_at);
+  assert.ok((await chatSafety(customer)).bookingPass.checkedInAt);
   // Nobody can mark a check-in or change a pass directly.
   for (const who of [customer, business])
     await assert.rejects(

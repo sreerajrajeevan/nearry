@@ -420,7 +420,10 @@ export type DbBooking = {
   status: "pending" | "confirmed" | "cancelled";
   created_at: string;
   customer?: { display_name: string } | null;
-  offer?: { title: string } | null;
+  offer?: {
+    title?: string;
+    business?: { display_name?: string; business_name?: string | null } | null;
+  } | null;
   customer_name?: string;
   offer_title?: string;
 };
@@ -430,6 +433,7 @@ export type Booking = {
   offerId: string;
   customerId: string;
   businessId?: string;
+  businessName?: string;
   customerName: string;
   offerTitle: string;
   slot: string;
@@ -449,6 +453,9 @@ export function toBooking(row: DbBooking): Booking {
     customerId: row.customer_id,
     businessId: (row as Record<string, unknown>).business_id as
       string | undefined,
+    businessName:
+      row.offer?.business?.business_name?.trim() ||
+      row.offer?.business?.display_name,
     customerName: row.customer?.display_name ?? row.customer_name ?? "Someone",
     offerTitle: row.offer?.title ?? row.offer_title ?? "Offer",
     slot: row.slot,
