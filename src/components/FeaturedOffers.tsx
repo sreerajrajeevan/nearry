@@ -16,7 +16,11 @@ import {
 } from "react-native";
 import { Offer } from "../services/mappers";
 import { colors, typography, weight } from "../theme";
-import { discoverOffers, spotlightOffers } from "../utils/offerDiscovery";
+import {
+  discoverOffers,
+  offerAvailabilityLabel,
+  spotlightOffers,
+} from "../utils/offerDiscovery";
 import { activityArtwork } from "../utils/activityArtwork";
 import { CardLocation } from "./CardLocation";
 import { useCardDistance } from "../store/CardDistanceContext";
@@ -59,6 +63,7 @@ function OfferSlide({
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [offer.coverPhotoUrl]);
   const headline = offerHeadline(offer);
+  const availability = offerAvailabilityLabel(offer);
   const mine = useMyOfferStatus(offer.id);
   const ends = new Date(offer.endsAt).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -75,6 +80,7 @@ function OfferSlide({
       accessibilityRole="button"
       accessibilityLabel={[
         headline,
+        availability,
         offer.title,
         offer.businessName,
         price && price.toUpperCase() !== headline?.toUpperCase() ? price : null,
@@ -114,6 +120,11 @@ function OfferSlide({
           {!!headline && (
             <View style={styles.badge}>
               <Text style={styles.badgeText}>{headline}</Text>
+            </View>
+          )}
+          {!!availability && (
+            <View style={[styles.badge, styles.availability]}>
+              <Text style={styles.badgeText}>{availability}</Text>
             </View>
           )}
           {!!price && price.toUpperCase() !== headline?.toUpperCase() && (
@@ -462,6 +473,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.amberSoft,
   },
+  availability: { backgroundColor: colors.surfaceRaised },
   badgeText: {
     ...typography.caption,
     color: colors.ink,

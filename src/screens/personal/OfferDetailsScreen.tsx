@@ -6,11 +6,15 @@ import { SafetyActions } from "../../components/SafetyActions";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
+  Modal,
   Text,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useReducedMotion } from "../../store/MotionContext";
+import { offerAvailabilityLabel } from "../../utils/offerDiscovery";
 import { useLiveQuery } from "../../hooks/useLiveQuery";
 import { bookingState } from "../../utils/flowState";
 import { Screen } from "../../components/Screen";
@@ -62,6 +66,9 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
   const refreshMine = useMyRequests()?.refresh;
   const toast = useToast();
   const [photoFailed, setPhotoFailed] = useState(false);
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [posterFailed, setPosterFailed] = useState(false);
+  const reducedMotion = useReducedMotion();
   const {
     data,
     state,
@@ -275,6 +282,8 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
       : offer.priceCents === 0
         ? "FREE"
         : null;
+  const availability = offerAvailabilityLabel(offer);
+  const closePoster = () => setPosterOpen(false);
   return (
     <Screen padded={false}>
       <ScrollView
@@ -282,41 +291,61 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.hero}>
-          {offer.coverPhotoUrl && !photoFailed ? (
-            <LoadingImage
-              source={{ uri: offer.coverPhotoUrl }}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="cover"
-              onError={() => setPhotoFailed(true)}
-            />
-          ) : (
-            <View style={styles.heroArt}>
-              <ActivityArt
-                artwork={activityArtwork({
-                  title: offer.title,
-                  description: `${offer.description} ${offer.businessName}`,
-                })}
-                size={120}
-              />
-            </View>
-          )}
+        <View style={styles.toolbar}>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Go back"
             onPress={() => navigation.goBack()}
-            activeOpacity={0.8}
             style={styles.back}
           >
             <Icon name="arrow-left" size={20} color={colors.ink} />
           </TouchableOpacity>
-          {headline && (
-            <View style={styles.discount}>
-              <Text style={styles.discountText}>{headline}</Text>
+        </View>
+        {offer.coverPhotoUrl && !photoFailed ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="View full offer poster"
+            style={styles.hero}
+            activeOpacity={0.85}
+            onPress={() => {
+              setPosterFailed(false);
+              setPosterOpen(true);
+            }}
+          >
+            <LoadingImage
+              source={{ uri: offer.coverPhotoUrl }}
+              fullSize
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="contain"
+              onError={() => setPhotoFailed(true)}
+            />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.heroArt}>
+            <ActivityArt
+              artwork={activityArtwork({
+                title: offer.title,
+                description: `${offer.description} ${offer.businessName}`,
+              })}
+              size={120}
+            />
+          </View>
+        )}
+        <View style={styles.sheet}>
+          {(headline || availability) && (
+            <View style={styles.offerBadges}>
+              {headline && (
+                <View style={styles.discount}>
+                  <Text style={styles.discountText}>{headline}</Text>
+                </View>
+              )}
+              {availability && (
+                <View style={[styles.discount, styles.availability]}>
+                  <Text style={styles.discountText}>{availability}</Text>
+                </View>
+              )}
             </View>
           )}
-        </View>
-        <View style={styles.sheet}>
           <TouchableOpacity
             style={styles.businessRow}
             disabled={!offer.venueId}
@@ -647,6 +676,44 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
           </View>
         </View>
       </ScrollView>
+      <Modal
+        visible={posterOpen}
+        animationType={reducedMotion ? "none" : "fade"}
+        onRequestClose={closePoster}
+      >
+        <SafeAreaView style={styles.posterViewer}>
+          <View style={styles.posterToolbar}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="Close offer poster"
+              onPress={closePoster}
+              style={styles.back}
+            >
+              <Icon name="x" size={22} color={colors.ink} />
+            </TouchableOpacity>
+          </View>
+          {posterOpen &&
+            offer.coverPhotoUrl &&
+            (posterFailed ? (
+              <View style={styles.posterError}>
+                <Text style={styles.posterErrorText}>
+                  Couldn’t load the poster.
+                </Text>
+                <Button title="Retry" onPress={() => setPosterFailed(false)} />
+              </View>
+            ) : (
+              <LoadingImage
+                source={{ uri: offer.coverPhotoUrl }}
+                fullSize
+                resizeMode="contain"
+                style={styles.posterImage}
+                accessible
+                accessibilityLabel={`Poster for ${offer.title}`}
+                onError={() => setPosterFailed(true)}
+              />
+            ))}
+        </SafeAreaView>
+      </Modal>
     </Screen>
   );
 }
@@ -654,16 +721,24 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   scroll: { paddingBottom: spacing.xl * 2 },
   status: { ...typography.label, color: colors.textDim, marginTop: spacing.xl },
-  hero: { height: 250, backgroundColor: "#1F2937", overflow: "hidden" },
-  heroArt: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
+  toolbar: { paddingHorizontal: 16, paddingVertical: 8 },
+  hero: { height: 250, backgroundColor: colors.surfaceRaised },
+  heroArt: { height: 160, alignItems: "center", justifyContent: "center" },
+  posterViewer: { flex: 1, backgroundColor: colors.ink },
+  posterToolbar: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: "flex-end",
   },
+  posterImage: { flex: 1, backgroundColor: colors.ink },
+  posterError: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 12,
+  },
+  posterErrorText: { ...typography.body, color: colors.onAccent },
   back: {
-    position: "absolute",
-    top: 14,
-    left: 16,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -671,10 +746,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  offerBadges: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 12,
+  },
+  availability: { backgroundColor: colors.surfaceRaised },
   discount: {
-    position: "absolute",
-    left: 20,
-    bottom: 42,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
@@ -688,7 +767,6 @@ const styles = StyleSheet.create({
     ...weight("800"),
   },
   sheet: {
-    marginTop: -28,
     paddingHorizontal: 20,
     paddingTop: 22,
     borderTopLeftRadius: 28,
