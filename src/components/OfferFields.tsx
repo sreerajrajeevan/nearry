@@ -10,6 +10,7 @@ import {
 import { MAX_PLACES, settledPlaces, typedPlaces } from "../utils/slotPlaces";
 import { colors, typography, weight } from "../theme";
 import { Icon } from "./Icon";
+import { Input } from "./Input";
 import { Button } from "./Button";
 import { Alert } from "../services/appAlert";
 
@@ -318,6 +319,41 @@ export function OfferModePicker({
         title="Book a time slot"
         variant={walkIn ? "secondary" : "solid"}
         onPress={() => onChange(false)}
+      />
+    </FormSection>
+  );
+}
+
+export function WalkInOfferFields({
+  quantity,
+  onQuantity,
+  annual,
+  onAnnual,
+}: {
+  quantity: string;
+  onQuantity: (quantity: string) => void;
+  annual: boolean;
+  onAnnual: (annual: boolean) => void;
+}) {
+  return (
+    <FormSection
+      title="Total availability"
+      hint="This quantity is shared across the whole offer. Leave it blank for an unlimited deal."
+    >
+      <Input
+        label="Total available"
+        value={quantity}
+        onChangeText={(value) => onQuantity(value.replace(/[^0-9]/g, ""))}
+        keyboardType="number-pad"
+        maxLength={5}
+        placeholder="e.g. 10"
+      />
+      <Button
+        title={
+          annual ? "Annual membership price selected" : "Price is for one year"
+        }
+        variant={annual ? "solid" : "secondary"}
+        onPress={() => onAnnual(!annual)}
       />
     </FormSection>
   );
