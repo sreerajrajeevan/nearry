@@ -264,7 +264,7 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
     day: "numeric",
     month: "short",
   });
-  const payment = offerPayment(offer.priceCents, partySize);
+  const payment = offerPayment(offer.priceCents, offer.walkIn ? 1 : partySize);
   const selectedSlot = slots.find((s) => s.id === slotId);
   const seatsLeft = selectedSlot?.seats_left ?? offer.slotCapacity;
   const maxParty = partyLimit(seatsLeft);
@@ -365,8 +365,9 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
             <View style={styles.metaChip}>
               <Icon name="users" size={14} color={colors.amberDeep} />
               <Text style={styles.metaChipText}>
-                {offer.slotCapacity}{" "}
-                {offer.slotCapacity === 1 ? "place" : "places"} per slot
+                {offer.walkIn
+                  ? "No booking needed"
+                  : `${offer.slotCapacity} ${offer.slotCapacity === 1 ? "place" : "places"} per slot`}
               </Text>
             </View>
           </View>
@@ -471,6 +472,27 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
               title="This offer isn't live"
               hint="Check back for the next one."
             />
+          ) : offer.walkIn ? (
+            <View style={styles.bookBox}>
+              <Text style={styles.sectionTitle}>
+                USE THIS OFFER AT THE VENUE
+              </Text>
+              <Text style={styles.note}>
+                {Date.parse(offer.startsAt) > Date.now()
+                  ? `Available from ${formatWhen(offer.startsAt)}. Show this offer to ${offer.businessName} when you visit.`
+                  : `Show this offer to ${offer.businessName} when you visit.`}
+              </Text>
+              {offer.venueId && (
+                <Button
+                  title="View venue"
+                  onPress={() =>
+                    navigation.navigate("VenueDetails", {
+                      venueId: offer.venueId!,
+                    })
+                  }
+                />
+              )}
+            </View>
           ) : mine.length > 0 && bookableDays.length === 0 ? null : (
             <View style={styles.bookBox}>
               <Text style={styles.sectionTitle}>
