@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { discoverOffers, offerCategory } from "../src/utils/offerDiscovery";
+import {
+  discoverOffers,
+  offerAvailabilityLabel,
+  offerCategory,
+} from "../src/utils/offerDiscovery";
 import type { Offer } from "../src/services/mappers";
 const now = new Date("2026-11-13T10:00:00Z");
 const offer = (
@@ -99,4 +103,16 @@ test("the home carousel shows only spotlighted live offers; View all keeps every
     discoverOffers(offers, "all", now).map((o) => o.id),
     ["plain", "star"],
   );
+});
+
+test("offer availability reports remaining claims only when the business set a total", () => {
+  assert.equal(
+    offerAvailabilityLabel({ maxRedemptions: 15, redemptions: 4 }),
+    "11 left",
+  );
+  assert.equal(
+    offerAvailabilityLabel({ maxRedemptions: 11, redemptions: 11 }),
+    "Fully claimed",
+  );
+  assert.equal(offerAvailabilityLabel({ redemptions: 0 }), undefined);
 });

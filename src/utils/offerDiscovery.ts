@@ -42,6 +42,16 @@ export function offerCategory(
     return "wellness";
   return "all";
 }
+/** Offer-wide availability. Timed offers show availability on each slot. */
+export function offerAvailabilityLabel({
+  maxRedemptions,
+  redemptions,
+}: Pick<Offer, "maxRedemptions" | "redemptions">): string | undefined {
+  if (maxRedemptions == null) return undefined;
+  const remaining = maxRedemptions - redemptions;
+  return remaining > 0 ? `${remaining} left` : "Fully claimed";
+}
+
 export function discoverOffers(
   offers: Offer[],
   category: OfferCategory,
