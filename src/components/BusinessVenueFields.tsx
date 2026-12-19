@@ -1,158 +1,185 @@
-import React, { useState } from "react";
-import { View, Text, Linking } from "react-native";
+import React, { useRef, useState } from "react";
+import { Text, View } from "react-native";
+import * as Location from "expo-location";
+import { Alert } from "../services/appAlert";
+import { requestLocationPermission } from "../services/location";
+import { withDeadline } from "../utils/deadline";
+import { usePlaceSuggestions } from "../hooks/usePlaceSuggestions";
+import type { BusinessVenueSubmission } from "../utils/businessVenue";
+import { colors, spacing, typography } from "../theme";
 import { Input } from "./Input";
 import { Button } from "./Button";
-import { getCurrentPosition } from "../services/location";
-import { BusinessVenueSubmission } from "../utils/businessVenue";
-import { colors, spacing, typography } from "../theme";
+import { PlaceSuggestions } from "./PlaceSuggestions";
 
-type Props = {
-  value: BusinessVenueSubmission;
-  onChange: (v: BusinessVenueSubmission) => void;
-  disabled?: boolean;
-  onLocatingChange?: (busy: boolean) => void;
-};
 export function BusinessVenueFields({
   value,
   onChange,
   disabled,
   onLocatingChange,
-}: Props) {
-  const [locating, setLocating] = useState(false);
+}: {
+  value: BusinessVenueSubmission;
+  onChange: (venue: BusinessVenueSubmission) => void;
+  disabled?: boolean;
+  onLocatingChange: (busy: boolean) => void;
+}) {
+  const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const [latText, setLatText] = useState(
-    Number.isFinite(value.latitude) ? String(value.latitude) : "",
+  const [locating, setLocating] = useState(false);
+  const request = useRef(false);
+  const selected =
+    Number.isFinite(value.latitude) && Number.isFinite(value.longitude);
+  const suggestions = usePlaceSuggestions(
+    query,
+    undefined,
+    !selected && !disabled && !locating,
   );
-  const [lngText, setLngText] = useState(
-    Number.isFinite(value.longitude) ? String(value.longitude) : "",
-  );
-  const update = (patch: Partial<BusinessVenueSubmission>) =>
-    onChange({ ...value, ...patch });
-  const pinned =
-    Number.isFinite(value.latitude) &&
-    Math.abs(value.latitude) <= 90 &&
-    Number.isFinite(value.longitude) &&
-    Math.abs(value.longitude) <= 180;
-  const locked = disabled || locating;
+
+  async function useCurrentLocation() {
+    if (request.current) return;
+    request.current = true;
+    setLocating(true);
+    onLocatingChange(true);
+    setError("");
+    try {
+      if (!(await requestLocationPermission()))
+        throw new Error(
+          "Location access is off. Search for your business instead.",
+        );
+      const { coords } = await withDeadline(
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+        15_000,
+      );
+      const point = { latitude: coords.latitude, longitude: coords.longitude };
+      const addresses = await withDeadline(
+        Location.reverseGeocodeAsync(point),
+        2500,
+      ).catch(() => []);
+      const address = addresses[0];
+      const label = [
+        address?.street,
+        address?.district,
+        address?.city,
+        address?.region,
+        address?.postalCode,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      onChange({
+        ...value,
+        ...point,
+        area: (
+          address?.district ||
+          address?.city ||
+          value.area ||
+          "Pinned location"
+        ).slice(0, 120),
+        address: (label.length >= 8
+          ? label
+          : "Location pinned at the business"
+        ).slice(0, 500),
+        source: "device",
+      });
+      setQuery("");
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Could not get your location. Search for your business instead.",
+      );
+    } finally {
+      request.current = false;
+      setLocating(false);
+      onLocatingChange(false);
+    }
+  }
+
   return (
-    <View>
-      <Text
-        style={{
-          ...typography.body,
-          color: colors.textDim,
-          marginBottom: spacing.md,
-        }}
-      >
-        Your address and map location will appear on your venue and offers after
-        admin approval.
-      </Text>
-      <Input
-        label="Venue name"
-        value={value.name}
-        onChangeText={(name) => update({ name })}
-        editable={!locked}
-        maxLength={120}
-      />
-      <Input
-        label="Business category"
-        value={value.category}
-        onChangeText={(category) => update({ category })}
-        editable={!locked}
-        maxLength={60}
-        placeholder="Café, sports, fitness…"
-      />
-      <Input
-        label="Area / locality"
-        value={value.area}
-        onChangeText={(area) => update({ area })}
-        editable={!locked}
-        maxLength={120}
-      />
-      <Input
-        label="Full public address"
-        value={value.address}
-        onChangeText={(address) => update({ address })}
-        editable={!locked}
-        multiline
-        maxLength={500}
-        placeholder="Building, street, locality, city and postcode"
-      />
-      <Button
-        title="Use current location at my venue"
-        variant="secondary"
-        loading={locating}
-        disabled={disabled}
-        onPress={async () => {
-          setLocating(true);
-          onLocatingChange?.(true);
-          setError("");
-          try {
-            const point = await getCurrentPosition();
-            if (!point) {
-              setError(
-                "Allow location access and try again, or enter your venue’s coordinates below.",
-              );
-              return;
+    <View style={{ gap: spacing.sm, marginBottom: spacing.md }}>
+      {selected ? (
+        <>
+          <Text style={{ ...typography.body, color: colors.ink }}>
+            {value.source === "device"
+              ? "Current location selected"
+              : "Business location selected"}
+          </Text>
+          <Text style={{ ...typography.caption, color: colors.textDim }}>
+            {value.address}
+          </Text>
+          <Button
+            title="Change location"
+            variant="ghost"
+            disabled={disabled}
+            onPress={() => {
+              onChange({
+                ...value,
+                address: "",
+                latitude: NaN,
+                longitude: NaN,
+                source: "manual",
+              });
+              setError("");
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <Input
+            label="Business location"
+            placeholder="Search by business name or landmark"
+            value={query}
+            onChangeText={setQuery}
+            editable={!disabled && !locating}
+          />
+          {!disabled && !locating && query.trim().length >= 3 && (
+            <PlaceSuggestions
+              places={suggestions.places}
+              loading={suggestions.loading}
+              error={suggestions.error}
+              onRetry={suggestions.retry}
+              sessionToken={suggestions.sessionToken}
+              onSessionEnd={suggestions.onSessionEnd}
+              selectionLabel="Use location"
+              onSelect={(place) => {
+                const label = place.address.trim() || place.name.trim();
+                onChange({
+                  ...value,
+                  latitude: place.latitude,
+                  longitude: place.longitude,
+                  area: (value.area || place.name).slice(0, 120),
+                  address: (label.length >= 8
+                    ? label
+                    : `${label} · Selected location`
+                  ).slice(0, 500),
+                  source: "manual",
+                });
+                setQuery("");
+                setError("");
+              }}
+            />
+          )}
+          <Button
+            title="Use current location"
+            variant="secondary"
+            loading={locating}
+            disabled={disabled}
+            onPress={() =>
+              Alert.alert(
+                "Use your current location?",
+                "People will see this as your business location after approval. Continue only if you’re at your business.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Use location",
+                    onPress: () => void useCurrentLocation(),
+                  },
+                ],
+              )
             }
-            setLatText(String(point.latitude));
-            setLngText(String(point.longitude));
-            update({ ...point, source: "device" });
-          } finally {
-            setLocating(false);
-            onLocatingChange?.(false);
-          }
-        }}
-      />
-      <Text
-        style={{
-          ...typography.caption,
-          color: colors.textDim,
-          marginVertical: spacing.sm,
-        }}
-      >
-        Use this while at your business. Otherwise, enter the latitude and
-        longitude of your venue below.
-      </Text>
-      <View style={{ flexDirection: "row", gap: spacing.sm }}>
-        <Input
-          label="Latitude"
-          containerStyle={{ flex: 1 }}
-          value={latText}
-          editable={!disabled && !locating}
-          onChangeText={(t) => {
-            setLatText(t);
-            update({ latitude: t.trim() ? Number(t) : NaN, source: "manual" });
-          }}
-          placeholder="9.9990"
-        />
-        <Input
-          label="Longitude"
-          containerStyle={{ flex: 1 }}
-          value={lngText}
-          editable={!disabled && !locating}
-          onChangeText={(t) => {
-            setLngText(t);
-            update({ longitude: t.trim() ? Number(t) : NaN, source: "manual" });
-          }}
-          placeholder="76.3000"
-        />
-      </View>
-      {pinned && (
-        <Button
-          title="Check this pin on a map ↗"
-          variant="secondary"
-          onPress={() =>
-            void Linking.openURL(
-              `https://www.google.com/maps/search/?api=1&query=${value.latitude},${value.longitude}`,
-            )
-          }
-        />
+          />
+        </>
       )}
       {!!error && (
-        <Text
-          accessibilityRole="alert"
-          style={{ color: colors.red, marginTop: spacing.sm }}
-        >
+        <Text accessibilityRole="alert" style={{ color: colors.red }}>
           {error}
         </Text>
       )}
