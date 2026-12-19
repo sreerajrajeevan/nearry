@@ -9,6 +9,7 @@ import {
   SpotlightToggle,
   AutoConfirmToggle,
   OfferModePicker,
+  WalkInOfferFields,
 } from "../../components/OfferFields";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -94,6 +95,8 @@ export function EditOfferScreen({ route, navigation }: Props) {
   const [resource, setResource] = useState("Main");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState<string | null>(null);
   const [isSpotlight, setIsSpotlight] = useState(false);
+  const [totalAvailable, setTotalAvailable] = useState("");
+  const [pricePerYear, setPricePerYear] = useState(false);
   const [walkIn, setWalkIn] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
@@ -139,6 +142,8 @@ export function EditOfferScreen({ route, navigation }: Props) {
       setCoverPhotoUrl(o.coverPhotoUrl ?? null);
       setIsSpotlight(o.isSpotlight ?? false);
       setWalkIn(o.walkIn ?? false);
+      setTotalAvailable(o.maxRedemptions?.toString() ?? "");
+      setPricePerYear(o.pricePerYear ?? false);
       setAutoConfirm(o.autoConfirm ?? false);
       setState("ready");
     } catch (e) {
@@ -194,6 +199,8 @@ export function EditOfferScreen({ route, navigation }: Props) {
       isSpotlight?: boolean;
       autoConfirm?: boolean;
       walkIn?: boolean;
+      maxRedemptions?: number | null;
+      pricePerYear?: boolean;
     } = {
       title: title.trim(),
       description: description.trim(),
@@ -219,9 +226,20 @@ export function EditOfferScreen({ route, navigation }: Props) {
         setFormError("Pick a start and end for the offer.");
         return null;
       }
-      patch.startsAt = startsAtDate.toISOString();
-      patch.endsAt = endsAtDate.toISOString();
+      const startsAt = new Date(startsAtDate);
+      const endsAt = new Date(endsAtDate);
+      if (walkIn) {
+        startsAt.setHours(0, 0, 0, 0);
+        endsAt.setHours(23, 59, 59, 999);
+      }
+      patch.startsAt = startsAt.toISOString();
+      patch.endsAt = endsAt.toISOString();
       patch.walkIn = walkIn;
+      if (walkIn || offer.walkIn) {
+        patch.maxRedemptions =
+          walkIn && totalAvailable ? Number(totalAvailable) : null;
+        patch.pricePerYear = walkIn && pricePerYear;
+      }
       patch.slotCapacity = walkIn ? 1 : Number(capacity) || 10;
       patch.slotMinutes = walkIn ? 15 : Number(duration) || 60;
       patch.resourceKey = walkIn ? "Main" : resource.trim() || "Main";
@@ -241,6 +259,8 @@ export function EditOfferScreen({ route, navigation }: Props) {
           startsAt: patch.startsAt ?? offer.startsAt,
           endsAt: patch.endsAt ?? offer.endsAt,
           walkIn,
+          maxRedemptions: patch.maxRedemptions,
+          pricePerYear: patch.pricePerYear,
           slotCapacity: patch.slotCapacity ?? offer.slotCapacity,
           slotMinutes: patch.slotMinutes ?? offer.slotMinutes ?? 60,
           resourceKey: patch.resourceKey ?? offer.resourceKey ?? "Main",
@@ -355,7 +375,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
         </FormSection>
         <FormSection
           title="The deal"
-          hint="Add a discount, a price, or both. The price is per person, paid to you at the venue; Nearry doesn't take payment. With a discount, enter the price after it."
+          hint="Add a discount, a price, or both. Customers pay you at the venue; Nearry doesn't take payment. With a discount, enter the price after it."
         >
           <View style={styles.row}>
             <View style={styles.half}>
@@ -370,7 +390,11 @@ export function EditOfferScreen({ route, navigation }: Props) {
             </View>
             <View style={styles.half}>
               <Input
-                label="Price per person (₹)"
+                label={
+                  walkIn && pricePerYear
+                    ? "Price per year (₹)"
+                    : "Price per person (₹)"
+                }
                 value={price}
                 onChangeText={(t: string) =>
                   setPrice(t.replace(/[^0-9.]/g, ""))
@@ -388,6 +412,14 @@ export function EditOfferScreen({ route, navigation }: Props) {
         {!isLive && (
           <>
             <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
+            {walkIn && (
+              <WalkInOfferFields
+                quantity={totalAvailable}
+                onQuantity={setTotalAvailable}
+                annual={pricePerYear}
+                onAnnual={setPricePerYear}
+              />
+            )}
             <FormSection
               title={walkIn ? "Offer validity" : "When people can book"}
               hint={
@@ -403,12 +435,16 @@ export function EditOfferScreen({ route, navigation }: Props) {
                   placeholder="Pick date"
                   onPress={() => setPicker({ field: "startsAt", mode: "date" })}
                 />
-                <DateTimeField
-                  label="Start time"
-                  value={startsAtDate ? fmtTime(startsAtDate) : null}
-                  placeholder="Pick time"
-                  onPress={() => setPicker({ field: "startsAt", mode: "time" })}
-                />
+                {!walkIn && (
+                  <DateTimeField
+                    label="Start time"
+                    value={startsAtDate ? fmtTime(startsAtDate) : null}
+                    placeholder="Pick time"
+                    onPress={() =>
+                      setPicker({ field: "startsAt", mode: "time" })
+                    }
+                  />
+                )}
               </View>
               <View style={styles.row}>
                 <DateTimeField
@@ -417,12 +453,14 @@ export function EditOfferScreen({ route, navigation }: Props) {
                   placeholder="Pick date"
                   onPress={() => setPicker({ field: "endsAt", mode: "date" })}
                 />
-                <DateTimeField
-                  label="End time"
-                  value={endsAtDate ? fmtTime(endsAtDate) : null}
-                  placeholder="Pick time"
-                  onPress={() => setPicker({ field: "endsAt", mode: "time" })}
-                />
+                {!walkIn && (
+                  <DateTimeField
+                    label="End time"
+                    value={endsAtDate ? fmtTime(endsAtDate) : null}
+                    placeholder="Pick time"
+                    onPress={() => setPicker({ field: "endsAt", mode: "time" })}
+                  />
+                )}
               </View>
             </FormSection>
             {!walkIn && (
