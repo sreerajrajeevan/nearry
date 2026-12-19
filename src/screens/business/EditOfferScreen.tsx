@@ -8,6 +8,7 @@ import {
   SlotFields,
   SpotlightToggle,
   AutoConfirmToggle,
+  OfferModePicker,
 } from "../../components/OfferFields";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -93,6 +94,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
   const [resource, setResource] = useState("Main");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState<string | null>(null);
   const [isSpotlight, setIsSpotlight] = useState(false);
+  const [walkIn, setWalkIn] = useState(false);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [picker, setPicker] = useState<{
@@ -136,6 +138,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
       setResource(o.resourceKey ?? "Main");
       setCoverPhotoUrl(o.coverPhotoUrl ?? null);
       setIsSpotlight(o.isSpotlight ?? false);
+      setWalkIn(o.walkIn ?? false);
       setAutoConfirm(o.autoConfirm ?? false);
       setState("ready");
     } catch (e) {
@@ -190,12 +193,13 @@ export function EditOfferScreen({ route, navigation }: Props) {
       coverPhotoUrl?: string | null;
       isSpotlight?: boolean;
       autoConfirm?: boolean;
+      walkIn?: boolean;
     } = {
       title: title.trim(),
       description: description.trim(),
       coverPhotoUrl,
       isSpotlight,
-      autoConfirm,
+      autoConfirm: !walkIn && autoConfirm,
     };
     // Empty + previously set → null (clear). Empty + never set → skip.
     const d = discount.trim();
@@ -212,14 +216,15 @@ export function EditOfferScreen({ route, navigation }: Props) {
         : undefined;
     if (!isLive) {
       if (!startsAtDate || !endsAtDate) {
-        setFormError("Pick a start and end for the booking window.");
+        setFormError("Pick a start and end for the offer.");
         return null;
       }
       patch.startsAt = startsAtDate.toISOString();
       patch.endsAt = endsAtDate.toISOString();
-      patch.slotCapacity = Number(capacity) || 10;
-      patch.slotMinutes = Number(duration) || 60;
-      patch.resourceKey = resource.trim() || "Main";
+      patch.walkIn = walkIn;
+      patch.slotCapacity = walkIn ? 1 : Number(capacity) || 10;
+      patch.slotMinutes = walkIn ? 15 : Number(duration) || 60;
+      patch.resourceKey = walkIn ? "Main" : resource.trim() || "Main";
     }
     const err = isLive
       ? validateLiveOfferPatch({
@@ -235,6 +240,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
           priceCents: patch.priceCents,
           startsAt: patch.startsAt ?? offer.startsAt,
           endsAt: patch.endsAt ?? offer.endsAt,
+          walkIn,
           slotCapacity: patch.slotCapacity ?? offer.slotCapacity,
           slotMinutes: patch.slotMinutes ?? offer.slotMinutes ?? 60,
           resourceKey: patch.resourceKey ?? offer.resourceKey ?? "Main",
@@ -375,13 +381,20 @@ export function EditOfferScreen({ route, navigation }: Props) {
           </View>
 
           <SpotlightToggle value={isSpotlight} onChange={setIsSpotlight} />
-          <AutoConfirmToggle value={autoConfirm} onChange={setAutoConfirm} />
+          {!walkIn && (
+            <AutoConfirmToggle value={autoConfirm} onChange={setAutoConfirm} />
+          )}
         </FormSection>
         {!isLive && (
           <>
+            <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
             <FormSection
-              title="When people can book"
-              hint="Slots are created between the start and the end."
+              title={walkIn ? "Offer validity" : "When people can book"}
+              hint={
+                walkIn
+                  ? "Choose when customers can use the offer at your venue."
+                  : "Slots are created between the start and the end."
+              }
             >
               <View style={styles.row}>
                 <DateTimeField
@@ -412,20 +425,22 @@ export function EditOfferScreen({ route, navigation }: Props) {
                 />
               </View>
             </FormSection>
-            <FormSection title="Slots">
-              <Input
-                label="Court or service name"
-                value={resource}
-                onChangeText={setResource}
-                maxLength={80}
-              />
-              <SlotFields
-                capacity={capacity}
-                onCapacity={setCapacity}
-                minutes={duration}
-                onMinutes={setDuration}
-              />
-            </FormSection>
+            {!walkIn && (
+              <FormSection title="Booking slots">
+                <Input
+                  label="Court or service name"
+                  value={resource}
+                  onChangeText={setResource}
+                  maxLength={80}
+                />
+                <SlotFields
+                  capacity={capacity}
+                  onCapacity={setCapacity}
+                  minutes={duration}
+                  onMinutes={setDuration}
+                />
+              </FormSection>
+            )}
           </>
         )}
 
