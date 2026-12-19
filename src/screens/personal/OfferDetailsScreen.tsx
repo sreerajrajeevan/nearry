@@ -21,7 +21,11 @@ import { colors, typography, spacing, weight } from "../../theme";
 import { PersonalStackParamList } from "../../navigation/types";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useAuth } from "../../store/AuthContext";
-import { getOffer } from "../../services/offers";
+import {
+  getOffer,
+  claimWalkInOffer,
+  hasWalkInClaim,
+} from "../../services/offers";
 import {
   listOfferSlots,
   AvailableSlot,
@@ -75,7 +79,11 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
         profile ? listMyBookings(profile.id) : Promise.resolve([]),
       ]);
       if (!offer) throw new Error("Offer not found.");
-      return { offer, slots, bookings };
+      const claimed =
+        offer.walkIn && offer.maxRedemptions != null && profile
+          ? await hasWalkInClaim(offerId)
+          : false;
+      return { offer, slots, bookings, claimed };
     },
     subscribeToBookings,
   );
@@ -264,7 +272,35 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
     day: "numeric",
     month: "short",
   });
-  const payment = offerPayment(offer.priceCents, offer.walkIn ? 1 : partySize);
+  const payment = offerPayment(
+    offer.priceCents,
+    offer.walkIn ? 1 : partySize,
+    offer.pricePerYear,
+  );
+  const remaining =
+    offer.maxRedemptions == null
+      ? null
+      : Math.max(0, offer.maxRedemptions - offer.redemptions);
+  const claim = async () => {
+    if (booking) return;
+    if (!profile) {
+      setFormError("Sign in to claim this offer.");
+      return;
+    }
+    setBooking(true);
+    setFormError("");
+    try {
+      await claimWalkInOffer(offerId);
+      await load();
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not claim this offer.",
+      );
+      void load();
+    } finally {
+      setBooking(false);
+    }
+  };
   const selectedSlot = slots.find((s) => s.id === slotId);
   const seatsLeft = selectedSlot?.seats_left ?? offer.slotCapacity;
   const maxParty = partyLimit(seatsLeft);
@@ -475,13 +511,37 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
           ) : offer.walkIn ? (
             <View style={styles.bookBox}>
               <Text style={styles.sectionTitle}>
-                USE THIS OFFER AT THE VENUE
+                {data?.claimed
+                  ? "OFFER CLAIMED"
+                  : "USE THIS OFFER AT THE VENUE"}
               </Text>
               <Text style={styles.note}>
                 {Date.parse(offer.startsAt) > Date.now()
                   ? `Available from ${formatWhen(offer.startsAt)}. Show this offer to ${offer.businessName} when you visit.`
-                  : `Show this offer to ${offer.businessName} when you visit.`}
+                  : data?.claimed
+                    ? `Show this claimed offer to ${offer.businessName} when you visit.`
+                    : remaining == null
+                      ? `Show this offer to ${offer.businessName} when you visit.`
+                      : `Claim one before visiting ${offer.businessName}. Payment is at the venue.`}
               </Text>
+              {remaining != null && !data?.claimed && (
+                <>
+                  <Text style={styles.mineStatus}>
+                    {remaining ? `${remaining} left in total` : "Sold out"}
+                  </Text>
+                  <Button
+                    title="Claim offer"
+                    onPress={() => void claim()}
+                    loading={booking}
+                    disabled={
+                      !remaining || Date.parse(offer.startsAt) > Date.now()
+                    }
+                  />
+                </>
+              )}
+              {formError ? (
+                <Text style={styles.formError}>{formError}</Text>
+              ) : null}
               {offer.venueId && (
                 <Button
                   title="View venue"
