@@ -227,7 +227,9 @@ export function MyOffersScreen({ navigation }: Props) {
             typeof offer.discountPct === "number"
               ? `${offer.discountPct}% off`
               : "",
-            offer.priceCents != null ? offerPriceLabel(offer.priceCents)! : "",
+            offer.priceCents != null
+              ? offerPriceLabel(offer.priceCents, offer.pricePerYear)!
+              : "",
           ]
             .filter(Boolean)
             .join(" · ");
@@ -267,12 +269,17 @@ export function MyOffersScreen({ navigation }: Props) {
               </View>
               <View style={styles.rowBottom}>
                 <View style={styles.count}>
-                  <Icon name="calendar" size={13} color={colors.ink} />
+                  <Icon
+                    name={offer.walkIn ? "users" : "calendar"}
+                    size={13}
+                    color={colors.ink}
+                  />
                   <Text style={styles.countText}>
-                    {offer.activeBookings ?? offer.redemptions} booking
-                    {(offer.activeBookings ?? offer.redemptions) === 1
-                      ? ""
-                      : "s"}
+                    {offer.walkIn
+                      ? offer.maxRedemptions == null
+                        ? "Walk-in offer"
+                        : `${Math.max(0, offer.maxRedemptions - offer.redemptions)} of ${offer.maxRedemptions} left`
+                      : `${offer.activeBookings ?? offer.redemptions} booking${(offer.activeBookings ?? offer.redemptions) === 1 ? "" : "s"}`}
                   </Text>
                 </View>
                 <View style={styles.actions}>
