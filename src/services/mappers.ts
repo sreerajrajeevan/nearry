@@ -329,6 +329,8 @@ export function toJoinRequest(row: DbJoinRequest): JoinRequest {
 // ── Offers ────────────────────────────────────────────────
 
 export type DbOffer = {
+  walk_in?: boolean;
+  price_per_year?: boolean;
   id: string;
   business_id: string;
   title: string;
@@ -352,6 +354,8 @@ export type DbOffer = {
 };
 
 export type Offer = {
+  walkIn?: boolean;
+  pricePerYear?: boolean;
   distanceKm?: number;
   activeBookings?: number;
   id: string;
@@ -392,6 +396,8 @@ export function toOffer(row: DbOffer): Offer {
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     venueId: row.venue_id ?? undefined,
+    walkIn: row.walk_in ?? false,
+    pricePerYear: row.price_per_year ?? false,
     slotCapacity: row.slot_capacity,
     slotMinutes: row.slot_minutes ?? 60,
     resourceKey: row.resource_key ?? "default",
