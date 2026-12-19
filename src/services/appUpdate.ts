@@ -1,7 +1,6 @@
 import { Linking, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Application from "expo-application";
-import * as InAppUpdates from "expo-in-app-updates";
 import { getSupabase } from "./supabase";
 import {
   isBelowMinimum,
@@ -11,6 +10,20 @@ import {
 } from "../utils/appUpdate";
 
 const LAST_NUDGE = "nearry.update.lastNudge";
+
+type InAppUpdatesModule = typeof import("expo-in-app-updates");
+/**
+ * Loaded only when used, and only where the native part is in the build:
+ * its iPhone part needs iOS 16.4, so iPhone builds leave it out, and a
+ * plain import would stop the app at launch.
+ */
+function inAppUpdates(): InAppUpdatesModule | null {
+  try {
+    return require("expo-in-app-updates") as InAppUpdatesModule;
+  } catch {
+    return null;
+  }
+}
 const native = () =>
   (Platform.OS === "android" || Platform.OS === "ios") && !__DEV__;
 
@@ -49,6 +62,8 @@ export async function nudgeStoreUpdate(): Promise<void> {
   if (Platform.OS !== "android" || __DEV__) return;
   try {
     if (!nudgeDue(await AsyncStorage.getItem(LAST_NUDGE))) return;
+    const InAppUpdates = inAppUpdates();
+    if (!InAppUpdates) return;
     const info = await InAppUpdates.checkForUpdate();
     if (!info.updateAvailable) return;
     if (info.updateInProgress) {
@@ -67,7 +82,7 @@ export async function nudgeStoreUpdate(): Promise<void> {
 export async function openRequiredUpdate(): Promise<void> {
   if (Platform.OS === "android") {
     try {
-      if (await InAppUpdates.startUpdate(true)) return;
+      if (await inAppUpdates()?.startUpdate(true)) return;
     } catch {
       // Fall back to the store page.
     }
@@ -75,7 +90,7 @@ export async function openRequiredUpdate(): Promise<void> {
     return;
   }
   try {
-    if (await InAppUpdates.startUpdate()) return;
+    if (await inAppUpdates()?.startUpdate()) return;
   } catch {
     // Nothing to open yet.
   }
