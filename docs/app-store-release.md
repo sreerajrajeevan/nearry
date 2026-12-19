@@ -107,11 +107,16 @@ notification key when it asks.
 - Description, keywords and promo text: adapt `docs/play-store-listing.md`
   (keywords ≤ 100 characters, e.g. `plans,meetup,nearby,friends,sports,events,offers,local,activities,games`).
 - After merging this branch, re-export the website legal pages
-  (`npm run legal:export`) so getnearry.com/privacy.html shows the 13 December 2026 text.
+  (`npm run legal:export`) so getnearry.com/privacy.html shows the current policy with the Sign in with Apple section.
 
 ## 7. App Privacy ("nutrition label")
 
-Tracking: **No**. Data linked to the user, used for App Functionality unless noted:
+The first iOS release disables ad requests and the ads consent interface. Verify
+on the signed build that ads do not initialize and the installed SDKs match this
+disclosure. Revisit the privacy answers and tracking permissions before enabling
+ads on iOS.
+
+Data linked to the user, used for App Functionality unless noted:
 
 | Apple data type | Why |
 | --- | --- |
@@ -172,10 +177,10 @@ portrait. iPad screenshots are not needed (`supportsTablet` is false). Use the
 same scenes as the Play listing: Home, plan details, Activity/booking pass,
 chat, business dashboard.
 
-## Open decision for you
+## Moderation before submission
 
-Apple expects reported content to be handled quickly (their guideline asks for
-action within 24 hours). The current terms say "We may remove content…" without
-a time. If you can commit to reviewing reports within 24 hours, consider adding
-that to the terms in a later update — it needs your agreement, so it is not
-changed here.
+Confirm the production word filter is enabled. Test a report and a block with
+controlled accounts and verify the report appears in the admin queue. The filter
+covers text. Review reported photos and other media through the moderation queue.
+The operator needs to monitor the published support mailbox and respond to
+reports promptly. [App Review guideline 1.2](https://developer.apple.com/app-store/review/guidelines/#user-generated-content)
