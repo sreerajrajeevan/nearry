@@ -253,7 +253,9 @@ export async function listMyBookings(customerId: string): Promise<Booking[]> {
   const supabase = getSupabase()!;
   const { data, error } = await supabase
     .from("bookings")
-    .select("*, offer:offers!bookings_offer_id_fkey(title, business_id)")
+    .select(
+      "*, offer:offers!bookings_offer_id_fkey(title,business_id,business:profiles!offers_business_id_fkey(display_name,business_name))",
+    )
     .eq("customer_id", customerId)
     .order("slot", { ascending: true });
   if (error) throw new Error(error.message);
@@ -261,11 +263,12 @@ export async function listMyBookings(customerId: string): Promise<Booking[]> {
     const offerRow = row.offer as {
       title?: string;
       business_id?: string;
+      business?: NonNullable<DbBooking["offer"]>["business"];
     } | null;
     return toBooking({
       ...(row as unknown as DbBooking),
       business_id: offerRow?.business_id,
-      offer: { title: offerRow?.title ?? "Offer" },
+      offer: offerRow,
       customer: { display_name: "You" },
     });
   });
@@ -425,7 +428,9 @@ export async function listMyBookingsPage(
   }
   let req = getSupabase()!
     .from("bookings")
-    .select("*,offer:offers!bookings_offer_id_fkey(title,business_id)")
+    .select(
+      "*,offer:offers!bookings_offer_id_fkey(title,business_id,business:profiles!offers_business_id_fkey(display_name,business_name))",
+    )
     .eq("customer_id", customerId)
     .order("slot", { ascending: !history })
     .order("id", { ascending: !history })
@@ -472,7 +477,7 @@ export async function listMyBookingsPage(
       toBooking({
         ...(row as unknown as DbBooking),
         business_id: row.offer?.business_id,
-        offer: { title: row.offer?.title ?? "Offer" },
+        offer: row.offer,
         customer: { display_name: "You" },
       }),
     ),

@@ -728,6 +728,7 @@ export function ActivityScreen() {
                         onPress={() =>
                           navigation.navigate("BookingPass", {
                             code: booking.passCode!,
+                            businessName: booking.businessName,
                             offerTitle: booking.offerTitle,
                             slot: booking.slot,
                             partySize: booking.partySize,
