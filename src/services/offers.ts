@@ -41,7 +41,11 @@ function toDb(
     starts_at: input.startsAt,
     ends_at: input.endsAt,
     venue_id: input.venueId ?? null,
-    ...(input.walkIn && { walk_in: true }),
+    ...(input.walkIn && {
+      walk_in: true,
+      max_redemptions: input.maxRedemptions ?? null,
+      price_per_year: input.pricePerYear ?? false,
+    }),
     slot_capacity: input.slotCapacity,
     slot_minutes: input.slotMinutes ?? 60,
     resource_key: input.resourceKey ?? "default",
@@ -291,6 +295,8 @@ export async function createDraft(
       endsAt: input.endsAt,
       venueId: input.venueId,
       walkIn: input.walkIn ?? false,
+      maxRedemptions: input.maxRedemptions ?? undefined,
+      pricePerYear: input.pricePerYear ?? false,
       slotCapacity: input.slotCapacity,
       slotMinutes: input.slotMinutes ?? 60,
       resourceKey: input.resourceKey ?? "default",
@@ -361,6 +367,10 @@ export async function updateOffer(
   if (input.startsAt !== undefined) dbPatch.starts_at = input.startsAt;
   if (input.endsAt !== undefined) dbPatch.ends_at = input.endsAt;
   if (input.venueId !== undefined) dbPatch.venue_id = input.venueId ?? null;
+  if (input.maxRedemptions !== undefined)
+    dbPatch.max_redemptions = input.maxRedemptions;
+  if (input.pricePerYear !== undefined)
+    dbPatch.price_per_year = input.pricePerYear;
   if (input.walkIn !== undefined) dbPatch.walk_in = input.walkIn;
   if (input.slotCapacity !== undefined)
     dbPatch.slot_capacity = input.slotCapacity;
@@ -388,6 +398,11 @@ export async function updateOffer(
       startsAt: input.startsAt ?? o.startsAt,
       endsAt: input.endsAt ?? o.endsAt,
       walkIn: input.walkIn ?? o.walkIn,
+      maxRedemptions:
+        input.maxRedemptions === undefined
+          ? o.maxRedemptions
+          : (input.maxRedemptions ?? undefined),
+      pricePerYear: input.pricePerYear ?? o.pricePerYear,
       slotCapacity: input.slotCapacity ?? o.slotCapacity,
       slotMinutes: input.slotMinutes ?? o.slotMinutes,
       resourceKey: input.resourceKey ?? o.resourceKey,
@@ -464,4 +479,23 @@ export function friendlyOfferError(message: string): string {
 export function subscribeToOffers(onChange: () => void): () => void {
   if (useMock()) return () => {};
   return calmFeed("offers-feed", onChange);
+}
+
+export async function hasWalkInClaim(offerId: string): Promise<boolean> {
+  if (useMock()) return false;
+  const { data, error } = await getSupabase()!
+    .from("walk_in_offer_claims")
+    .select("offer_id")
+    .eq("offer_id", offerId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return !!data;
+}
+
+export async function claimWalkInOffer(offerId: string): Promise<void> {
+  assertLive("claim this offer");
+  const { error } = await getSupabase()!.rpc("claim_walk_in_offer", {
+    p_offer_id: offerId,
+  });
+  if (error) throw new Error(error.message);
 }
