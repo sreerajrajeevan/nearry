@@ -44,6 +44,7 @@ export const CLEAR_TABLES = [
   "verification_review_jobs",
   "join_requests",
   "bookings",
+  "walk_in_offer_claims",
   "booking_reminder_log",
   "offer_slots",
   "offers",
