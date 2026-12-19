@@ -303,7 +303,7 @@ export function OfferModePicker({
 }) {
   return (
     <FormSection
-      title="How customers use this offer"
+      title="Offer type"
       hint={
         walkIn
           ? "For memberships, walk-in discounts and deals redeemed at your venue."
@@ -311,12 +311,12 @@ export function OfferModePicker({
       }
     >
       <Button
-        title="Visit without booking"
+        title="No time slots"
         variant={walkIn ? "solid" : "secondary"}
         onPress={() => onChange(true)}
       />
       <Button
-        title="Book a time slot"
+        title="Require a time slot"
         variant={walkIn ? "secondary" : "solid"}
         onPress={() => onChange(false)}
       />
@@ -341,7 +341,7 @@ export function WalkInOfferFields({
       hint="This quantity is shared across the whole offer. Leave it blank for an unlimited deal."
     >
       <Input
-        label="Total available"
+        label="Total claims for the whole offer"
         value={quantity}
         onChangeText={(value) => onQuantity(value.replace(/[^0-9]/g, ""))}
         keyboardType="number-pad"

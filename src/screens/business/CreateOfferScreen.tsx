@@ -103,7 +103,7 @@ export function CreateOfferScreen({ navigation }: Props) {
   const [isSpotlight, setIsSpotlight] = useState(false);
   const [totalAvailable, setTotalAvailable] = useState("");
   const [pricePerYear, setPricePerYear] = useState(false);
-  const [walkIn, setWalkIn] = useState(false);
+  const [walkIn, setWalkIn] = useState(true);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [formError, setFormError] = useState("");
@@ -286,6 +286,15 @@ export function CreateOfferScreen({ navigation }: Props) {
           title="New offer"
         />
 
+        <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
+        {walkIn && (
+          <WalkInOfferFields
+            quantity={totalAvailable}
+            onQuantity={setTotalAvailable}
+            annual={pricePerYear}
+            onAnnual={setPricePerYear}
+          />
+        )}
         <FormSection
           title="Venue"
           hint="Filled automatically from your approved business location."
@@ -383,15 +392,6 @@ export function CreateOfferScreen({ navigation }: Props) {
           </View>
           <SpotlightToggle value={isSpotlight} onChange={setIsSpotlight} />
         </FormSection>
-        <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
-        {walkIn && (
-          <WalkInOfferFields
-            quantity={totalAvailable}
-            onQuantity={setTotalAvailable}
-            annual={pricePerYear}
-            onAnnual={setPricePerYear}
-          />
-        )}
         <FormSection
           title={walkIn ? "Offer validity" : "When people can book"}
           hint={
