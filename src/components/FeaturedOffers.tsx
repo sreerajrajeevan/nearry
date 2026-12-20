@@ -17,7 +17,11 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { Offer } from "../services/mappers";
 import { colors, typography, weight } from "../theme";
-import { discoverOffers, spotlightOffers } from "../utils/offerDiscovery";
+import {
+  discoverOffers,
+  offerAvailabilityLabel,
+  spotlightOffers,
+} from "../utils/offerDiscovery";
 import { activityArtwork } from "../utils/activityArtwork";
 import { CardLocation } from "./CardLocation";
 import { useCardDistance } from "../store/CardDistanceContext";
@@ -69,13 +73,14 @@ function OfferSlide({
     km: distanceKm,
     origin: distanceOrigin,
   });
-  const meta = offer.title;
+  const availability = offerAvailabilityLabel(offer);
   return (
     <MotionPressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[
         headline,
+        availability,
         offer.title,
         offer.businessName,
         distance.label,
@@ -111,57 +116,80 @@ function OfferSlide({
       )}
       <LinearGradient
         pointerEvents="none"
-        colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.15)", "rgba(0,0,0,0.7)"]}
-        locations={[0, 0.5, 1]}
+        colors={[
+          "rgba(0,0,0,0)",
+          "rgba(0,0,0,0.12)",
+          "rgba(0,0,0,0.78)",
+          "rgba(0,0,0,0.94)",
+        ]}
+        locations={[0, 0.25, 0.62, 1]}
         style={StyleSheet.absoluteFill}
       />
-      {headline && (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{headline}</Text>
-        </View>
-      )}
-      <View style={styles.panel}>
-        <View style={styles.panelCopy}>
-          <Text style={styles.business} numberOfLines={1}>
-            {offer.businessName}
-          </Text>
-          <Text style={styles.meta} numberOfLines={2}>
-            {meta}
-          </Text>
-          <CardLocation distance={distance.label} />
-        </View>
-        <PopView trigger={mine}>
-          <View
-            style={[
-              styles.claim,
-              mine === "requested" && styles.claimWaiting,
-              mine === "booked" && styles.claimBooked,
-            ]}
-          >
-            {mine && (
-              <Icon
-                name={mine === "booked" ? "check" : "clock"}
-                size={14}
-                color={mine === "booked" ? colors.success : colors.textDim}
-              />
-            )}
+      <View style={styles.badges}>
+        {headline && (
+          <View style={styles.badge}>
             <Text
-              style={[
-                styles.claimText,
-                mine === "requested" && styles.claimTextWaiting,
-                mine === "booked" && styles.claimTextBooked,
-              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={styles.badgeText}
             >
-              {mine === "booked"
-                ? "Booked"
-                : mine === "requested"
-                  ? "Requested"
-                  : offer.walkIn
-                    ? "View offer"
-                    : "Claim"}
+              {headline}
             </Text>
           </View>
-        </PopView>
+        )}
+        {availability && (
+          <View style={[styles.badge, styles.remaining]}>
+            <Text style={styles.badgeText}>{availability}</Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.details}>
+        <Text
+          style={[styles.offerTitle, width < 300 && styles.compactTitle]}
+          numberOfLines={2}
+        >
+          {offer.title}
+        </Text>
+        <View style={styles.panel}>
+          <View style={styles.panelCopy}>
+            <Text style={styles.business} numberOfLines={1}>
+              {offer.businessName}
+            </Text>
+            <CardLocation distance={distance.label} light />
+          </View>
+          <PopView trigger={mine}>
+            <View
+              style={[
+                styles.claim,
+                mine === "requested" && styles.claimWaiting,
+                mine === "booked" && styles.claimBooked,
+              ]}
+            >
+              {mine && (
+                <Icon
+                  name={mine === "booked" ? "check" : "clock"}
+                  size={14}
+                  color={mine === "booked" ? colors.success : colors.textDim}
+                />
+              )}
+              <Text
+                style={[
+                  styles.claimText,
+                  mine === "requested" && styles.claimTextWaiting,
+                  mine === "booked" && styles.claimTextBooked,
+                ]}
+              >
+                {mine === "booked"
+                  ? "Booked"
+                  : mine === "requested"
+                    ? "Requested"
+                    : offer.walkIn
+                      ? "View offer"
+                      : "Claim"}
+              </Text>
+            </View>
+          </PopView>
+        </View>
       </View>
     </MotionPressable>
   );
@@ -429,8 +457,9 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: "hidden",
     backgroundColor: colors.ink,
-    justifyContent: "flex-end",
-    paddingTop: 85,
+    justifyContent: "space-between",
+    padding: 12,
+    gap: 6,
   },
   fallback: {
     ...StyleSheet.absoluteFillObject,
@@ -439,10 +468,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingBottom: 40,
   },
+  badges: { flexDirection: "row", alignItems: "center", gap: 6 },
+  remaining: { marginLeft: "auto", backgroundColor: "#fff", flexShrink: 0 },
   badge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
+    flexShrink: 1,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
@@ -455,31 +484,25 @@ const styles = StyleSheet.create({
     color: colors.onAmber,
     ...weight("800"),
   },
-  panel: {
-    margin: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingLeft: 13,
-    paddingRight: 9,
-    paddingVertical: 9,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.96)",
-  },
-  panelCopy: { flex: 1, minWidth: 0 },
-  business: {
-    ...typography.label,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.night,
+  details: { gap: 4 },
+  offerTitle: {
+    fontSize: 22,
+    lineHeight: 24,
+    letterSpacing: -0.6,
     ...weight("800"),
+    color: "#fff",
+    textShadowColor: "#0009",
+    textShadowRadius: 4,
   },
-  meta: { ...typography.caption, fontSize: 12, color: colors.textDim },
+  compactTitle: { fontSize: 18, lineHeight: 21 },
+  panel: { flexDirection: "row", alignItems: "center", gap: 6 },
+  panelCopy: { flex: 1, minWidth: 0 },
+  business: { fontSize: 13, lineHeight: 16, color: "#fff", ...weight("700") },
   claim: {
-    minHeight: 36,
+    minHeight: 32,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: colors.night,
+    backgroundColor: colors.amberBright,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -499,7 +522,8 @@ const styles = StyleSheet.create({
   claimTextBooked: { color: colors.success },
   claimText: {
     ...typography.label,
-    color: colors.onAccent,
+    fontSize: 13,
+    color: colors.onAmber,
     ...weight("700"),
   },
   dots: {
