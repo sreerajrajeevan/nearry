@@ -1,3 +1,5 @@
+import { getMyBusinessVenue } from "../../services/verification";
+import { gymOfferCategory } from "../../utils/offerDiscovery";
 import { Alert } from "../../services/appAlert";
 import { BackButton } from "../../components/BackButton";
 import { PageHeading } from "../../components/PageHeading";
@@ -79,6 +81,8 @@ function DateTimeField({
 export function EditOfferScreen({ route, navigation }: Props) {
   const { offerId } = route.params;
   const { profile, demoMode } = useAuth();
+  const profileGym = gymOfferCategory(profile?.businessDetails.category);
+  const [gym, setGym] = useState(profileGym);
   const request = useRef(0);
   const savingLock = useRef(false);
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -111,7 +115,11 @@ export function EditOfferScreen({ route, navigation }: Props) {
     const ticket = ++request.current;
     setState("loading");
     try {
-      const o = await getOffer(offerId);
+      const [o, venue] = await Promise.all([
+        getOffer(offerId),
+        getMyBusinessVenue(),
+      ]);
+      const gymOffer = profileGym || gymOfferCategory(venue.venue?.category);
       if (ticket !== request.current) return;
       if (
         o &&
@@ -126,6 +134,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
       )
         throw new Error("This offer can't be edited.");
       setOffer(o);
+      setGym(gymOffer);
       setTitle(o.title);
       setDescription(o.description);
       setDiscount(
@@ -141,7 +150,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
       setResource(o.resourceKey ?? "Main");
       setCoverPhotoUrl(o.coverPhotoUrl ?? null);
       setIsSpotlight(o.isSpotlight ?? false);
-      setWalkIn(o.walkIn ?? false);
+      setWalkIn((gymOffer && o.status === "draft") || (o.walkIn ?? false));
       setTotalAvailable(o.maxRedemptions?.toString() ?? "");
       setPricePerYear(o.pricePerYear ?? false);
       setAutoConfirm(o.autoConfirm ?? false);
@@ -149,7 +158,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
     } catch (e) {
       if (ticket === request.current) setState("error");
     }
-  }, [offerId, profile?.id, demoMode]);
+  }, [offerId, profile?.id, demoMode, profileGym]);
 
   useEffect(() => {
     void load();
@@ -411,7 +420,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
         </FormSection>
         {!isLive && (
           <>
-            <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
+            <OfferModePicker walkIn={walkIn} onChange={setWalkIn} gym={gym} />
             {walkIn && (
               <WalkInOfferFields
                 quantity={totalAvailable}

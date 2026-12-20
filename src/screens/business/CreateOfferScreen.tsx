@@ -1,3 +1,4 @@
+import { gymOfferCategory } from "../../utils/offerDiscovery";
 import { LoadingState } from "../../components/LoadingState";
 import { getMyBusinessVenue } from "../../services/verification";
 import { BusinessVenueState } from "../../utils/businessVenue";
@@ -103,7 +104,7 @@ export function CreateOfferScreen({ navigation }: Props) {
   const [isSpotlight, setIsSpotlight] = useState(false);
   const [totalAvailable, setTotalAvailable] = useState("");
   const [pricePerYear, setPricePerYear] = useState(false);
-  const [walkIn, setWalkIn] = useState(true);
+  const [noTimeSlots, setNoTimeSlots] = useState(true);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [formError, setFormError] = useState("");
@@ -113,6 +114,10 @@ export function CreateOfferScreen({ navigation }: Props) {
   const savingLock = useRef(false);
 
   const [venueState, setVenueState] = useState<BusinessVenueState | null>(null);
+  const gym =
+    gymOfferCategory(profile?.businessDetails.category) ||
+    gymOfferCategory(venueState?.venue?.category);
+  const walkIn = gym || noTimeSlots;
   const [venueError, setVenueError] = useState("");
   const verified = profile?.verificationStatus === "verified";
   const loadVenue = useCallback(async () => {
@@ -286,7 +291,7 @@ export function CreateOfferScreen({ navigation }: Props) {
           title="New offer"
         />
 
-        <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
+        <OfferModePicker walkIn={walkIn} onChange={setNoTimeSlots} gym={gym} />
         {walkIn && (
           <WalkInOfferFields
             quantity={totalAvailable}

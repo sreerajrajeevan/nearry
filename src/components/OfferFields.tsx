@@ -297,10 +297,20 @@ const styles = StyleSheet.create({
 export function OfferModePicker({
   walkIn,
   onChange,
+  gym = false,
 }: {
   walkIn: boolean;
   onChange: (walkIn: boolean) => void;
+  gym?: boolean;
 }) {
+  if (gym)
+    return (
+      <FormSection title="Gym offer">
+        <Text style={styles.hint}>
+          Customers claim from one total for the whole offer.
+        </Text>
+      </FormSection>
+    );
   return (
     <FormSection
       title="Offer type"
@@ -311,12 +321,12 @@ export function OfferModePicker({
       }
     >
       <Button
-        title="No time slots"
+        title="Shared quantity · no time slots"
         variant={walkIn ? "solid" : "secondary"}
         onPress={() => onChange(true)}
       />
       <Button
-        title="Require a time slot"
+        title="Timed bookings · places per slot"
         variant={walkIn ? "secondary" : "solid"}
         onPress={() => onChange(false)}
       />
