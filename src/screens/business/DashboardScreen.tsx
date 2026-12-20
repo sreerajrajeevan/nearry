@@ -2,7 +2,7 @@ import { businessDaySummary } from "../../services/bookings";
 import { Alert } from "../../services/appAlert";
 import { haptic } from "../../services/haptics";
 import { LoadingState } from "../../components/LoadingState";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -11,7 +11,6 @@ import {
   RefreshControl,
   StyleSheet,
 } from "react-native";
-import { useFocusEffect } from "@react-navigation/native";
 import { Screen } from "../../components/Screen";
 import { BrandHeader } from "../../components/BrandHeader";
 import { PageHeading } from "../../components/PageHeading";
@@ -23,6 +22,7 @@ import { MotionPressable } from "../../components/Motion";
 import { BusinessTabNav } from "../../navigation/types";
 import { useLiveQuery } from "../../hooks/useLiveQuery";
 import { useAuth } from "../../store/AuthContext";
+import { useUnreadCounts } from "../../hooks/useUnreadCounts";
 import { listMyOffers } from "../../services/offers";
 import {
   listBookingsForBusiness,
@@ -43,6 +43,7 @@ type Props = {
 };
 export function DashboardScreen({ navigation }: Props) {
   const { profile } = useAuth();
+  const { notifications } = useUnreadCounts();
   const [confirming, setConfirming] = useState<string | null>(null);
   const {
     data,
@@ -102,7 +103,11 @@ export function DashboardScreen({ navigation }: Props) {
           />
         }
       >
-        <BrandHeader context={name} />
+        <BrandHeader
+          context={name}
+          onNotificationsPress={() => navigation.navigate("Notifications")}
+          unreadNotifications={notifications}
+        />
         <PageHeading
           tone="plain"
           greeting={`Hello, ${name}.`}
