@@ -259,8 +259,17 @@ export function MyOffersScreen({ navigation }: Props) {
                     />
                   </View>
                   {!!deal && <Text style={styles.deal}>{deal}</Text>}
-                  {offer.walkIn && (
-                    <Text style={styles.deal}>No booking needed</Text>
+                  {offer.walkIn && offer.maxRedemptions != null && (
+                    <View style={{ alignSelf: "flex-start" }}>
+                      <Badge
+                        label={`${Math.max(0, offer.maxRedemptions - offer.redemptions)} left`}
+                        tone={
+                          offer.maxRedemptions > offer.redemptions
+                            ? "green"
+                            : "neutral"
+                        }
+                      />
+                    </View>
                   )}
                   <Text style={styles.meta}>
                     {formatWhen(offer.startsAt)} → {formatWhen(offer.endsAt)}
@@ -277,8 +286,8 @@ export function MyOffersScreen({ navigation }: Props) {
                   <Text style={styles.countText}>
                     {offer.walkIn
                       ? offer.maxRedemptions == null
-                        ? "Walk-in offer"
-                        : `${offer.redemptions} claimed · ${Math.max(0, offer.maxRedemptions - offer.redemptions)} left`
+                        ? "No shared limit"
+                        : `${offer.redemptions} claimed`
                       : `${offer.activeBookings ?? offer.redemptions} booking${(offer.activeBookings ?? offer.redemptions) === 1 ? "" : "s"}`}
                   </Text>
                 </View>

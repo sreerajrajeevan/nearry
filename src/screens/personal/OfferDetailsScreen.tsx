@@ -560,15 +560,21 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
                 </Text>
                 {remaining != null && (
                   <Text style={styles.mineStatus}>
-                    {remaining ? `${remaining} left in total` : "Sold out"}
+                    {remaining
+                      ? `${remaining} left in total`
+                      : data?.claimed
+                        ? "Your place is reserved"
+                        : "Sold out"}
                   </Text>
                 )}
                 <Button
-                  title="Claim offer"
+                  title={
+                    data?.claimed ? "Continue with your claim" : "Claim offer"
+                  }
                   onPress={() => void claim()}
                   loading={booking}
                   disabled={
-                    remaining === 0 ||
+                    (remaining === 0 && !data?.claimed) ||
                     Date.parse(offer.startsAt) > Date.now()
                   }
                 />

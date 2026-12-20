@@ -8451,6 +8451,13 @@ begin
  -- A retry, or a claim already waiting/confirmed, is a no-op.
  if exists(select 1 from bookings where offer_id=p_offer_id and customer_id=auth.uid()
    and status in ('pending','confirmed')) then return; end if;
+ -- Use the same customer lock and pending limit as timed bookings.
+ perform 1 from profiles where id=auth.uid() for update;
+ if not offer.auto_confirm and (select count(*) from bookings b
+   where b.customer_id=auth.uid() and b.status='pending' and b.slot>now()
+     and (b.hold_expires_at is null or b.hold_expires_at>now()))>=3 then
+   raise exception 'You can have up to 3 requests waiting for a business to confirm. Try again once one is confirmed or cancelled.';
+ end if;
  already_claimed := exists(select 1 from walk_in_offer_claims
    where offer_id=p_offer_id and customer_id=auth.uid());
  if not already_claimed then
