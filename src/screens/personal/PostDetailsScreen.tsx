@@ -494,6 +494,38 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
             The per-person share assumes a full group; final shares may vary.
           </Text>
         )}
+        {!isHost && myId && (
+          <View style={styles.attendeeList}>
+            <Text accessibilityRole="header" style={styles.sectionHeading}>
+              Who’s going
+            </Text>
+            {data?.attendees == null ? (
+              <Text style={styles.meta}>Couldn’t load attendees.</Text>
+            ) : data.attendees.length === 0 ? (
+              <Text style={styles.meta}>
+                {post.joinedCount
+                  ? "No attendees to show."
+                  : "Just the host so far."}
+              </Text>
+            ) : (
+              data.attendees.map((person) => (
+                <PersonLink
+                  key={person.id}
+                  name={person.name}
+                  avatarUrl={person.avatar}
+                  size={32}
+                  subtitle={person.id === myId ? "You" : "Going"}
+                  onPress={() =>
+                    navigation.navigate("HostProfile", {
+                      userId: person.id,
+                      name: person.name,
+                    })
+                  }
+                />
+              ))
+            )}
+          </View>
+        )}
         {((isHost && post.joinedCount > 0) ||
           myRequest?.status === "approved") && (
           <View style={{ marginBottom: 16 }}>
@@ -1051,6 +1083,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cost: { ...typography.bodySmall, color: colors.text, ...weight("600") },
+  attendeeList: { gap: 8, marginBottom: 16 },
   participantActions: { gap: 4 },
   footerStatus: { ...typography.body, color: colors.textDim },
   section: { marginTop: 26 },
