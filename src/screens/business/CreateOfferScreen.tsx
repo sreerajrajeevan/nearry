@@ -255,7 +255,7 @@ export function CreateOfferScreen({ navigation }: Props) {
       setCapacity("10");
       setAutoConfirm(false);
       setDuration("60");
-      setWalkIn(false);
+      setNoTimeSlots(true);
       setTotalAvailable("");
       setPricePerYear(false);
       navigation.navigate("Dashboard");

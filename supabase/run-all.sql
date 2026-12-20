@@ -8419,7 +8419,7 @@ begin
 end;
 $$;
 revoke all on function public.guard_gym_offer_format() from public, anon, authenticated;
-create trigger guard_gym_offer_format before insert or update on public.offers
+create trigger trg_guard_offer_type_gym before insert or update on public.offers
 for each row execute function public.guard_gym_offer_format();
 
 
