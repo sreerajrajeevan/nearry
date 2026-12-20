@@ -14,13 +14,10 @@ import {
   NativeScrollEvent,
   NativeSyntheticEvent,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { Offer } from "../services/mappers";
 import { colors, typography, weight } from "../theme";
-import {
-  discoverOffers,
-  offerAvailabilityLabel,
-  spotlightOffers,
-} from "../utils/offerDiscovery";
+import { discoverOffers, spotlightOffers } from "../utils/offerDiscovery";
 import { activityArtwork } from "../utils/activityArtwork";
 import { CardLocation } from "./CardLocation";
 import { useCardDistance } from "../store/CardDistanceContext";
@@ -63,7 +60,6 @@ function OfferSlide({
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [offer.coverPhotoUrl]);
   const headline = offerHeadline(offer);
-  const availability = offerAvailabilityLabel(offer);
   const mine = useMyOfferStatus(offer.id);
   const ends = new Date(offer.endsAt).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -73,17 +69,15 @@ function OfferSlide({
     km: distanceKm,
     origin: distanceOrigin,
   });
-  const price = offerPriceLabel(offer.priceCents, offer.pricePerYear);
+  const meta = offer.title;
   return (
     <MotionPressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={[
         headline,
-        availability,
         offer.title,
         offer.businessName,
-        price && price.toUpperCase() !== headline?.toUpperCase() ? price : null,
         distance.label,
         `Till ${ends}`,
         mine === "booked"
@@ -95,51 +89,46 @@ function OfferSlide({
       ]
         .filter(Boolean)
         .join(". ")}
-      style={[styles.slide, { width }]}
+      style={[styles.slide, { width, minHeight: Math.round(width * 0.6) }]}
     >
-      <View style={styles.cover}>
-        {offer.coverPhotoUrl && !failed ? (
-          <LoadingImage
-            source={{ uri: offer.coverPhotoUrl }}
-            style={StyleSheet.absoluteFillObject}
-            resizeMode="contain"
-            onError={() => setFailed(true)}
-          />
-        ) : (
+      {offer.coverPhotoUrl && !failed ? (
+        <LoadingImage
+          source={{ uri: offer.coverPhotoUrl }}
+          style={StyleSheet.absoluteFillObject}
+          resizeMode="cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <View style={styles.fallback}>
           <ActivityArt
             artwork={activityArtwork({
               title: offer.title,
               description: `${offer.description} ${offer.businessName}`,
             })}
-            size={96}
+            size={Math.round(width * 0.3)}
           />
-        )}
-      </View>
-      <View style={styles.panel}>
-        <View style={styles.offerTags}>
-          {!!headline && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{headline}</Text>
-            </View>
-          )}
-          {!!availability && (
-            <View style={[styles.badge, styles.availability]}>
-              <Text style={styles.badgeText}>{availability}</Text>
-            </View>
-          )}
-          {!!price && price.toUpperCase() !== headline?.toUpperCase() && (
-            <Text style={styles.price}>{price}</Text>
-          )}
         </View>
-        <Text style={styles.offerTitle}>{offer.title}</Text>
-        {!!offer.businessName && (
-          <Text style={styles.business}>{offer.businessName}</Text>
-        )}
-      </View>
-      <View style={styles.footer}>
-        <View style={styles.footerMeta}>
+      )}
+      <LinearGradient
+        pointerEvents="none"
+        colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.15)", "rgba(0,0,0,0.7)"]}
+        locations={[0, 0.5, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+      {headline && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{headline}</Text>
+        </View>
+      )}
+      <View style={styles.panel}>
+        <View style={styles.panelCopy}>
+          <Text style={styles.business} numberOfLines={1}>
+            {offer.businessName}
+          </Text>
+          <Text style={styles.meta} numberOfLines={2}>
+            {meta}
+          </Text>
           <CardLocation distance={distance.label} />
-          <Text style={styles.expiry}>Until {ends}</Text>
         </View>
         <PopView trigger={mine}>
           <View
@@ -229,21 +218,18 @@ export function FeaturedOffers({
 }) {
   const { width, fontScale } = useWindowDimensions();
   const [page, setPage] = useState(0);
-  const [railWidth, setRailWidth] = useState(0);
   const rail = useRef<ScrollView>(null);
   const matches = discoverOffers(offers, "all", now);
   const items = spotlightOffers(offers, now);
-  const availableWidth = railWidth || width - 32;
   const slideWidth = Math.round(
-    items.length === 1
-      ? availableWidth
-      : Math.min(380, availableWidth - (fontScale > 1.3 ? 0 : 26)),
+    Math.min(340, Math.max(260, (width - 32) * 0.86)) *
+      Math.min(Math.max(fontScale, 1), 1.2),
   );
   const step = slideWidth + 14;
   useEffect(() => {
     setPage(0);
     rail.current?.scrollTo({ x: 0, animated: false });
-  }, [items.length, slideWidth]);
+  }, [items.length]);
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(
       Math.min(
@@ -311,10 +297,7 @@ export function FeaturedOffers({
     return () => clearInterval(timer);
   }, [items.length, reduced, screenReader, focused, appActive, step]);
   return (
-    <View
-      style={styles.section}
-      onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
-    >
+    <View style={styles.section}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
           Offers nearby
@@ -340,11 +323,7 @@ export function FeaturedOffers({
             ref={rail}
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.rail,
-              items.length === 1 && styles.singleSlideRail,
-            ]}
-            scrollEnabled={items.length > 1}
+            contentContainerStyle={styles.rail}
             decelerationRate="fast"
             snapToInterval={step}
             onScroll={onScroll}
@@ -446,63 +425,56 @@ const styles = StyleSheet.create({
   },
   countText: { fontSize: 12, ...weight("800"), color: colors.amberDeep },
   rail: { gap: 14, paddingRight: 16 },
-  singleSlideRail: { paddingRight: 0 },
   slide: {
-    borderRadius: 22,
+    borderRadius: 24,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.ink,
+    justifyContent: "flex-end",
+    paddingTop: 85,
   },
-  cover: {
-    height: 144,
-    backgroundColor: colors.surfaceRaised,
+  fallback: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "#1F2937",
     alignItems: "center",
     justifyContent: "center",
-  },
-  panel: { flex: 1, padding: 14, gap: 4 },
-  offerTags: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 3,
+    paddingBottom: 40,
   },
   badge: {
-    maxWidth: "100%",
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    backgroundColor: colors.amberSoft,
+    position: "absolute",
+    top: 12,
+    left: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.amberBright,
   },
-  availability: { backgroundColor: colors.surfaceRaised },
   badgeText: {
-    ...typography.caption,
-    color: colors.ink,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.4,
+    color: colors.onAmber,
     ...weight("800"),
   },
-  price: { ...typography.caption, color: colors.ink, ...weight("700") },
-  offerTitle: {
-    ...typography.heading,
-    fontSize: 19,
-    lineHeight: 24,
-    color: colors.ink,
-    ...weight("800"),
-  },
-  business: { ...typography.bodySmall, color: colors.textDim },
-  footer: {
+  panel: {
+    margin: 10,
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    gap: 8,
+    paddingLeft: 13,
+    paddingRight: 9,
+    paddingVertical: 9,
+    borderRadius: 16,
+    backgroundColor: "rgba(255,255,255,0.96)",
   },
-  footerMeta: { flexGrow: 1, flexShrink: 1, flexBasis: 125, gap: 2 },
-  expiry: { ...typography.caption, color: colors.textDim },
+  panelCopy: { flex: 1, minWidth: 0 },
+  business: {
+    ...typography.label,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.night,
+    ...weight("800"),
+  },
+  meta: { ...typography.caption, fontSize: 12, color: colors.textDim },
   claim: {
     minHeight: 36,
     paddingHorizontal: 16,

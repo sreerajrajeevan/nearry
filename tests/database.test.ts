@@ -8602,6 +8602,23 @@ test("walk-in offers never create booking slots and draft format can be changed"
   assert.equal(await slotCount(), 0);
 });
 
+test("fitness businesses cannot create timed offers", async () => {
+  const owner = await auditBusiness();
+  await db.query("update venues set category='Fitness' where business_id=$1", [
+    owner,
+  ]);
+  await assert.rejects(
+    asUser(owner, (tx) =>
+      tx.query(
+        `insert into offers(business_id,title,description,starts_at,ends_at,slot_capacity,slot_minutes,status)
+         values($1,'Gym membership','Available at the reception',now()+interval '1 hour',now()+interval '2 hours',10,30,'draft')`,
+        [owner],
+      ),
+    ),
+    /Gym offers must use shared quantity/,
+  );
+});
+
 test("a limited annual offer shares quantity across the whole promotion", async () => {
   const business = await auditBusiness();
   const buyer = await corePersonal();

@@ -1,4 +1,5 @@
 import { assertLive } from "./demoGuard";
+import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -68,6 +69,30 @@ export async function pickPhoto(
   if (result.canceled || result.assets.length === 0) return null;
   const photo = result.assets[0];
   if (photo.fileSize && photo.fileSize > MAX_PHOTO_BYTES)
+    throw new Error("Choose a photo smaller than 10 MB.");
+  return photo.uri;
+}
+
+/** Offer posters use the original framing. Android's Files picker avoids the
+ * gallery launcher's stale activity registration after an activity restart. */
+export async function pickOfferPhoto(): Promise<string | null> {
+  if (Platform.OS !== "android") return pickPhoto({ allowsEditing: false });
+
+  let result: DocumentPicker.DocumentPickerResult;
+  try {
+    result = await DocumentPicker.getDocumentAsync({
+      type: "image/*",
+      multiple: false,
+      copyToCacheDirectory: true,
+    });
+  } catch {
+    throw new Error(
+      "Could not open your photos. Close and reopen Nearry, then try again.",
+    );
+  }
+  const photo = result.assets?.[0];
+  if (!photo) return null;
+  if (photo.size && photo.size > MAX_PHOTO_BYTES)
     throw new Error("Choose a photo smaller than 10 MB.");
   return photo.uri;
 }

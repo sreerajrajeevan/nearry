@@ -69,6 +69,7 @@ const CATEGORIES: [ActivityArtwork | null, string][] = [
   ["food", "Restaurant"],
   ["football", "Games"],
   ["fitness", "Fitness"],
+  ["wellness", "Salon & beauty parlour"],
   ["music", "Culture"],
   [null, "Retail"],
 ];

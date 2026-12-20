@@ -42,6 +42,13 @@ export function offerCategory(
     return "wellness";
   return "all";
 }
+export function gymOfferCategory(category: unknown): boolean {
+  return (
+    typeof category === "string" &&
+    /^(gym|fitness)( (studio|centre|center|club))?$/i.test(category.trim())
+  );
+}
+
 /** Offer-wide availability. Timed offers show availability on each slot. */
 export function offerAvailabilityLabel({
   maxRedemptions,

@@ -1,3 +1,4 @@
+import { gymOfferCategory } from "../../utils/offerDiscovery";
 import { LoadingState } from "../../components/LoadingState";
 import { getMyBusinessVenue } from "../../services/verification";
 import { BusinessVenueState } from "../../utils/businessVenue";
@@ -35,7 +36,7 @@ import {
   NewOfferInput,
 } from "../../services/offers";
 import { validateOfferInput } from "../../utils/validation";
-import { pickPhoto, uploadPhoto } from "../../services/photos";
+import { pickOfferPhoto, uploadPhoto } from "../../services/photos";
 import { BusinessTabNav } from "../../navigation/types";
 
 type Props = {
@@ -103,7 +104,7 @@ export function CreateOfferScreen({ navigation }: Props) {
   const [isSpotlight, setIsSpotlight] = useState(false);
   const [totalAvailable, setTotalAvailable] = useState("");
   const [pricePerYear, setPricePerYear] = useState(false);
-  const [walkIn, setWalkIn] = useState(false);
+  const [noTimeSlots, setNoTimeSlots] = useState(true);
   const [autoConfirm, setAutoConfirm] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [formError, setFormError] = useState("");
@@ -111,8 +112,13 @@ export function CreateOfferScreen({ navigation }: Props) {
 
   const draftId = useRef<string | undefined>(undefined);
   const savingLock = useRef(false);
+  const coverLock = useRef(false);
 
   const [venueState, setVenueState] = useState<BusinessVenueState | null>(null);
+  const gym =
+    gymOfferCategory(profile?.businessDetails.category) ||
+    gymOfferCategory(venueState?.venue?.category);
+  const walkIn = gym || noTimeSlots;
   const [venueError, setVenueError] = useState("");
   const verified = profile?.verificationStatus === "verified";
   const loadVenue = useCallback(async () => {
@@ -250,7 +256,7 @@ export function CreateOfferScreen({ navigation }: Props) {
       setCapacity("10");
       setAutoConfirm(false);
       setDuration("60");
-      setWalkIn(false);
+      setNoTimeSlots(true);
       setTotalAvailable("");
       setPricePerYear(false);
       navigation.navigate("Dashboard");
@@ -286,6 +292,15 @@ export function CreateOfferScreen({ navigation }: Props) {
           title="New offer"
         />
 
+        <OfferModePicker walkIn={walkIn} onChange={setNoTimeSlots} gym={gym} />
+        {walkIn && (
+          <WalkInOfferFields
+            quantity={totalAvailable}
+            onQuantity={setTotalAvailable}
+            annual={pricePerYear}
+            onAnnual={setPricePerYear}
+          />
+        )}
         <FormSection
           title="Venue"
           hint="Filled automatically from your approved business location."
@@ -314,10 +329,12 @@ export function CreateOfferScreen({ navigation }: Props) {
           <Text style={styles.label}>Cover photo</Text>
           <TouchableOpacity
             onPress={async () => {
+              if (coverLock.current) return;
+              coverLock.current = true;
+              setUploadingCover(true);
               try {
-                const uri = await pickPhoto();
+                const uri = await pickOfferPhoto();
                 if (!uri) return;
-                setUploadingCover(true);
                 const url = await uploadPhoto(profile.id, uri, "offers");
                 setCoverPhotoUrl(url);
               } catch (e) {
@@ -326,6 +343,7 @@ export function CreateOfferScreen({ navigation }: Props) {
                   e instanceof Error ? e.message : "Try again.",
                 );
               } finally {
+                coverLock.current = false;
                 setUploadingCover(false);
               }
             }}
@@ -383,15 +401,6 @@ export function CreateOfferScreen({ navigation }: Props) {
           </View>
           <SpotlightToggle value={isSpotlight} onChange={setIsSpotlight} />
         </FormSection>
-        <OfferModePicker walkIn={walkIn} onChange={setWalkIn} />
-        {walkIn && (
-          <WalkInOfferFields
-            quantity={totalAvailable}
-            onQuantity={setTotalAvailable}
-            annual={pricePerYear}
-            onAnnual={setPricePerYear}
-          />
-        )}
         <FormSection
           title={walkIn ? "Offer validity" : "When people can book"}
           hint={
