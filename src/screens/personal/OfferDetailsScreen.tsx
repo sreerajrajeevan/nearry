@@ -87,9 +87,7 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
       ]);
       if (!offer) throw new Error("Offer not found.");
       const claimed =
-        offer.walkIn && offer.maxRedemptions != null && profile
-          ? await hasWalkInClaim(offerId)
-          : false;
+        offer.walkIn && profile ? await hasWalkInClaim(offerId) : false;
       return { offer, slots, bookings, claimed };
     },
     subscribeToBookings,
@@ -298,7 +296,15 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
     setFormError("");
     try {
       await claimWalkInOffer(offerId);
-      await load();
+      haptic("success");
+      void refreshMine?.();
+      toast(
+        offer?.autoConfirm
+          ? "Booking confirmed · show your pass from Activity at the venue"
+          : `Claim sent · ${offer?.businessName ?? "The business"} will confirm`,
+        offer?.autoConfirm ? "check" : "clock",
+      );
+      await load(true);
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : "Could not claim this offer.",
@@ -471,8 +477,10 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
                   </View>
                   <View style={styles.mineCopy}>
                     <Text style={styles.mineWhen}>
-                      {formatWhen(b.slot)} · {b.partySize}{" "}
-                      {b.partySize === 1 ? "person" : "people"}
+                      {offer.walkIn
+                        ? `Valid till ${formatWhen(b.slot)}`
+                        : formatWhen(b.slot)}{" "}
+                      · {b.partySize} {b.partySize === 1 ? "person" : "people"}
                     </Text>
                     <Text style={styles.mineStatus}>
                       {b.status === "confirmed"
@@ -486,7 +494,7 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
                               }`
                             : "Confirmed · pay at the venue"
                         : `Waiting for ${offer.businessName} to confirm${
-                            b.holdExpiresAt
+                            b.holdExpiresAt && !offer.walkIn
                               ? ` · held till ${formatTime(b.holdExpiresAt)}`
                               : ""
                           }`}
@@ -524,11 +532,13 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
                   </View>
                 </View>
               ))}
-              <Text style={styles.mineNote}>
-                {bookableDays.length
-                  ? "One booking per day for this offer. Pick another day below, or cancel to change your time."
-                  : "One booking per day for this offer. To change your time, cancel and pick another slot."}
-              </Text>
+              {!offer.walkIn && (
+                <Text style={styles.mineNote}>
+                  {bookableDays.length
+                    ? "One booking per day for this offer. Pick another day below, or cancel to change your time."
+                    : "One booking per day for this offer. To change your time, cancel and pick another slot."}
+                </Text>
+              )}
             </View>
           )}
           {offer.status !== "live" ||
@@ -538,50 +548,35 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
               hint="Check back for the next one."
             />
           ) : offer.walkIn ? (
-            <View style={styles.bookBox}>
-              <Text style={styles.sectionTitle}>
-                {data?.claimed
-                  ? "OFFER CLAIMED"
-                  : "USE THIS OFFER AT THE VENUE"}
-              </Text>
-              <Text style={styles.note}>
-                {Date.parse(offer.startsAt) > Date.now()
-                  ? `Available from ${formatWhen(offer.startsAt)}. Show this offer to ${offer.businessName} when you visit.`
-                  : data?.claimed
-                    ? `Show this claimed offer to ${offer.businessName} when you visit.`
-                    : remaining == null
-                      ? `Show this offer to ${offer.businessName} when you visit.`
-                      : `Claim one before visiting ${offer.businessName}. Payment is at the venue.`}
-              </Text>
-              {remaining != null && !data?.claimed && (
-                <>
+            mine.length > 0 ? null : (
+              <View style={styles.bookBox}>
+                <Text style={styles.sectionTitle}>CLAIM THIS OFFER</Text>
+                <Text style={styles.note}>
+                  {Date.parse(offer.startsAt) > Date.now()
+                    ? `Available from ${formatWhen(offer.startsAt)}.`
+                    : offer.autoConfirm
+                      ? `Claim one before visiting ${offer.businessName}. Your QR pass appears in Activity. Payment is at the venue.`
+                      : `Claim one before visiting ${offer.businessName}. They confirm first, then your QR pass appears in Activity. Payment is at the venue.`}
+                </Text>
+                {remaining != null && (
                   <Text style={styles.mineStatus}>
                     {remaining ? `${remaining} left in total` : "Sold out"}
                   </Text>
-                  <Button
-                    title="Claim offer"
-                    onPress={() => void claim()}
-                    loading={booking}
-                    disabled={
-                      !remaining || Date.parse(offer.startsAt) > Date.now()
-                    }
-                  />
-                </>
-              )}
-              {formError ? (
-                <Text style={styles.formError}>{formError}</Text>
-              ) : null}
-              {offer.venueId && (
+                )}
                 <Button
-                  title="View venue"
-                  onPress={() =>
-                    navigation.navigate("VenueDetails", {
-                      venueId: offer.venueId!,
-                    })
+                  title="Claim offer"
+                  onPress={() => void claim()}
+                  loading={booking}
+                  disabled={
+                    remaining === 0 ||
+                    Date.parse(offer.startsAt) > Date.now()
                   }
                 />
-              )}
-            </View>
+                {formError ? (
+                  <Text style={styles.formError}>{formError}</Text>
+                ) : null}
+              </View>
+            )
           ) : mine.length > 0 && bookableDays.length === 0 ? null : (
             <View style={styles.bookBox}>
               <Text style={styles.sectionTitle}>
