@@ -32,7 +32,7 @@ import { BusinessStackParamList } from "../../navigation/types";
 import { getOffer, updateOffer, publishOffer } from "../../services/offers";
 import { useAuth } from "../../store/AuthContext";
 import { Offer } from "../../services/mappers";
-import { pickPhoto, uploadPhoto } from "../../services/photos";
+import { pickOfferPhoto, uploadPhoto } from "../../services/photos";
 import {
   validateOfferInput,
   validateLiveOfferPatch,
@@ -85,6 +85,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
   const [gym, setGym] = useState(profileGym);
   const request = useRef(0);
   const savingLock = useRef(false);
+  const coverLock = useRef(false);
   const [offer, setOffer] = useState<Offer | null>(null);
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
 
@@ -347,10 +348,12 @@ export function EditOfferScreen({ route, navigation }: Props) {
           <Text style={styles.label}>Cover photo</Text>
           <TouchableOpacity
             onPress={async () => {
+              if (coverLock.current) return;
+              coverLock.current = true;
+              setUploadingCover(true);
               try {
-                const uri = await pickPhoto();
+                const uri = await pickOfferPhoto();
                 if (!uri || !profile) return;
-                setUploadingCover(true);
                 const url = await uploadPhoto(profile.id, uri, "offers");
                 setCoverPhotoUrl(url);
               } catch (e) {
@@ -359,6 +362,7 @@ export function EditOfferScreen({ route, navigation }: Props) {
                   e instanceof Error ? e.message : "Try again.",
                 );
               } finally {
+                coverLock.current = false;
                 setUploadingCover(false);
               }
             }}

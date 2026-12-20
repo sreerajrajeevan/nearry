@@ -36,7 +36,7 @@ import {
   NewOfferInput,
 } from "../../services/offers";
 import { validateOfferInput } from "../../utils/validation";
-import { pickPhoto, uploadPhoto } from "../../services/photos";
+import { pickOfferPhoto, uploadPhoto } from "../../services/photos";
 import { BusinessTabNav } from "../../navigation/types";
 
 type Props = {
@@ -112,6 +112,7 @@ export function CreateOfferScreen({ navigation }: Props) {
 
   const draftId = useRef<string | undefined>(undefined);
   const savingLock = useRef(false);
+  const coverLock = useRef(false);
 
   const [venueState, setVenueState] = useState<BusinessVenueState | null>(null);
   const gym =
@@ -328,10 +329,12 @@ export function CreateOfferScreen({ navigation }: Props) {
           <Text style={styles.label}>Cover photo</Text>
           <TouchableOpacity
             onPress={async () => {
+              if (coverLock.current) return;
+              coverLock.current = true;
+              setUploadingCover(true);
               try {
-                const uri = await pickPhoto();
+                const uri = await pickOfferPhoto();
                 if (!uri) return;
-                setUploadingCover(true);
                 const url = await uploadPhoto(profile.id, uri, "offers");
                 setCoverPhotoUrl(url);
               } catch (e) {
@@ -340,6 +343,7 @@ export function CreateOfferScreen({ navigation }: Props) {
                   e instanceof Error ? e.message : "Try again.",
                 );
               } finally {
+                coverLock.current = false;
                 setUploadingCover(false);
               }
             }}
