@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Opens the built iPhone app in a Simulator, waits, takes screenshots and
+# fails if the app crashed or hit a fatal JavaScript error.
+# Usage: scripts/ios-smoke.sh path/to/Nearry.app out-dir
+set -euo pipefail
+app="$1"
+out="$2"
+bundle="com.nearry.app"
+mkdir -p "$out"
+
+# The newest available iPhone simulator.
+udid=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+devices = json.load(sys.stdin)["devices"]
+ios = sorted((r for r in devices if "iOS" in r), key=lambda r: [int(x) for x in r.rsplit("iOS-", 1)[1].split("-")])
+for runtime in reversed(ios):
+    for d in devices[runtime]:
+        if d["name"].startswith("iPhone") and "SE" not in d["name"]:
+            print(d["udid"]); sys.exit()
+sys.exit("No iPhone simulator found")
+')
+echo "Simulator: $(xcrun simctl list devices | grep "$udid" | head -1)"
+xcrun simctl boot "$udid" || true
+xcrun simctl bootstatus "$udid" -b
+
+xcrun simctl install "$udid" "$app"
+# Everything the app prints, to catch fatal JavaScript errors.
+xcrun simctl spawn "$udid" log stream --level info \
+  --predicate 'process == "Nearry"' > "$out/app.log" 2>&1 &
+logger=$!
+
+start=$(date +%s)
+xcrun simctl launch "$udid" "$bundle"
+for t in 5 15 30; do
+  sleep $(( t - ($(date +%s) - start) > 0 ? t - ($(date +%s) - start) : 0 ))
+  xcrun simctl io "$udid" screenshot "$out/after-${t}s.png" >/dev/null
+done
+kill "$logger" 2>/dev/null || true
+
+failed=0
+if ! xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bundle"; then
+  echo "::error::Nearry is no longer running 30 s after launch (crash on start)."
+  failed=1
+fi
+if grep -E "RCTFatal|Unhandled JS Exception|Invariant Violation|TypeError:|ReferenceError:" "$out/app.log" | head -20; then
+  echo "::error::Fatal JavaScript error in the iPhone app log (see app.log)."
+  failed=1
+fi
+reports=$(ls ~/Library/Logs/DiagnosticReports/Nearry* 2>/dev/null || true)
+if [ -n "$reports" ]; then
+  cp $reports "$out/" || true
+  echo "::error::iOS wrote a crash report for Nearry (attached)."
+  failed=1
+fi
+xcrun simctl shutdown "$udid" || true
+exit $failed
