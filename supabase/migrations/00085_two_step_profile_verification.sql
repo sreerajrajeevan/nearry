@@ -63,7 +63,67 @@ begin
 end;
 $$ language plpgsql security definer set search_path=public,pg_temp;
 
--- Only return a combined public badge. Phone numbers stay in Auth.
+-- Pending codes and verified sender hashes are private server records.
+create table public.profile_whatsapp_checks (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  code uuid unique,
+  expires_at timestamptz,
+  sender_hash text unique,
+  verified_at timestamptz
+);
+alter table public.profile_whatsapp_checks enable row level security;
+revoke all on public.profile_whatsapp_checks from public, anon, authenticated;
+
+create function public.start_profile_whatsapp_check()
+returns uuid language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  viewer uuid := auth.uid();
+  challenge uuid;
+begin
+  perform 1 from profiles where id = viewer and account_type = 'personal'
+    and account_active(viewer) for update;
+  if not found then raise exception 'Sign in with an active personal account'; end if;
+  select code into challenge from profile_whatsapp_checks
+    where user_id = viewer and expires_at > now();
+  if challenge is not null then return challenge; end if;
+  insert into profile_whatsapp_checks(user_id, code, expires_at)
+    values (viewer, gen_random_uuid(), now() + interval '10 minutes')
+  on conflict (user_id) do update set code = excluded.code, expires_at = excluded.expires_at
+    where profile_whatsapp_checks.verified_at is null
+  returning code into challenge;
+  return challenge;
+end;
+$$;
+
+create function public.complete_profile_whatsapp_check(p_code uuid, p_sender_hash text)
+returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if p_sender_hash is null or p_sender_hash !~ '^[a-f0-9]{64}$' then return false; end if;
+  update profile_whatsapp_checks
+  set code = null, expires_at = null, sender_hash = p_sender_hash, verified_at = now()
+  where code = p_code and expires_at > now() and verified_at is null
+    and account_active(user_id);
+  return found;
+exception when unique_violation then
+  return false;
+end;
+$$;
+
+create function public.is_own_whatsapp_verified()
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists(select 1 from profile_whatsapp_checks where user_id = auth.uid()
+    and account_active(user_id) and verified_at is not null);
+$$;
+
+revoke all on function public.start_profile_whatsapp_check(), public.is_own_whatsapp_verified()
+  from public, anon;
+grant execute on function public.start_profile_whatsapp_check(), public.is_own_whatsapp_verified()
+  to authenticated;
+revoke all on function public.complete_profile_whatsapp_check(uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.complete_profile_whatsapp_check(uuid, text) to service_role;
+
+-- Only return a combined public badge. WhatsApp sender identifiers stay private.
 create function public.is_personal_profile_verified(p_user uuid)
 returns boolean
 language sql stable security definer set search_path = public, pg_temp as $$
@@ -72,10 +132,8 @@ language sql stable security definer set search_path = public, pg_temp as $$
     and visible_author(p_user)
     and is_personal_selfie_checked(p_user)
     and exists (
-      select 1 from auth.users u
-      where u.id = p_user
-        and nullif(u.phone, '') is not null
-        and u.phone_confirmed_at is not null
+      select 1 from profile_whatsapp_checks w
+      where w.user_id = p_user and w.verified_at is not null
     );
 $$;
 

@@ -1,7 +1,10 @@
 import { getSupabase, isDemoMode } from "./supabase";
 
-export const phoneVerificationEnabled =
-  process.env.EXPO_PUBLIC_PROFILE_PHONE_OTP_ENABLED === "true";
+const businessNumber =
+  process.env.EXPO_PUBLIC_VERIFICATION_WHATSAPP_NUMBER ?? "";
+export const whatsappVerificationEnabled = /^[1-9]\d{7,14}$/.test(
+  businessNumber,
+);
 
 export async function isPersonalProfileVerified(userId: string) {
   if (isDemoMode()) return false;
@@ -14,36 +17,19 @@ export async function isPersonalProfileVerified(userId: string) {
   return data === true;
 }
 
-export async function isOwnPhoneConfirmed(userId: string) {
-  const { data, error } = await getSupabase()!.auth.getUser();
+export async function isOwnWhatsAppVerified() {
+  const { data, error } = await getSupabase()!.rpc("is_own_whatsapp_verified");
   if (error) throw error;
-  return (
-    data.user?.id === userId &&
-    Boolean(data.user.phone && data.user.phone_confirmed_at)
+  return data === true;
+}
+
+export async function startWhatsAppVerification() {
+  if (!whatsappVerificationEnabled)
+    throw new Error("WhatsApp verification is unavailable.");
+  const { data, error } = await getSupabase()!.rpc(
+    "start_profile_whatsapp_check",
   );
-}
-
-export async function sendProfilePhoneCode(phone: string) {
-  if (!phoneVerificationEnabled)
-    throw new Error("SMS verification is unavailable.");
-  const { error } = await getSupabase()!.auth.updateUser({ phone });
   if (error) throw error;
-}
-
-export async function confirmProfilePhoneCode(
-  userId: string,
-  phone: string,
-  token: string,
-) {
-  if (!phoneVerificationEnabled)
-    throw new Error("SMS verification is unavailable.");
-  const { data, error } = await getSupabase()!.auth.verifyOtp({
-    phone,
-    token,
-    type: "phone_change",
-  });
-  if (error) throw error;
-  if (data.user?.id !== userId || !(await isOwnPhoneConfirmed(userId))) {
-    throw new Error("We couldn’t confirm the number. Please try again.");
-  }
+  if (typeof data !== "string") return null;
+  return `https://wa.me/${businessNumber}?text=${encodeURIComponent(`NEARRY VERIFY ${data}`)}`;
 }

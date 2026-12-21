@@ -1,72 +1,80 @@
-import React, { useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { AppState, Linking, StyleSheet, Text, View } from "react-native";
 import { Button } from "./Button";
-import { Input } from "./Input";
 import { colors, typography } from "../theme";
 import {
-  confirmProfilePhoneCode,
-  phoneVerificationEnabled,
-  sendProfilePhoneCode,
+  isOwnWhatsAppVerified,
+  startWhatsAppVerification,
+  whatsappVerificationEnabled,
 } from "../services/profileVerification";
 
 type Props = {
-  userId: string;
   selfieChecked: boolean;
   selfiePending: boolean;
-  phoneChecked: boolean;
+  whatsappChecked: boolean;
   expanded: boolean;
   onProceed: () => void;
   onSelfie: () => void;
-  onPhoneConfirmed: () => void;
+  onWhatsAppConfirmed: () => void;
 };
 
 export function ProfileVerificationCard({
-  userId,
   selfieChecked,
   selfiePending,
-  phoneChecked,
+  whatsappChecked,
   expanded,
   onProceed,
   onSelfie,
-  onPhoneConfirmed,
+  onWhatsAppConfirmed,
 }: Props) {
   const [skipped, setSkipped] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [sentTo, setSentTo] = useState("");
-  const [code, setCode] = useState("");
-  const [error, setError] = useState("");
+  const [opened, setOpened] = useState(false);
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
-  const number = phone.trim().replace(/[\s()-]/g, "");
-  const validNumber = /^\+[1-9]\d{7,14}$/.test(number);
-  const handleCode = async () => {
-    if (lock.current || (sentTo ? !/^\d{6}$/.test(code) : !validNumber)) return;
+
+  useEffect(() => {
+    if (!opened || whatsappChecked) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active")
+        void isOwnWhatsAppVerified()
+          .then((verified) => {
+            if (verified) onWhatsAppConfirmed();
+          })
+          .catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [opened, whatsappChecked, onWhatsAppConfirmed]);
+
+  const run = async (checkOnly: boolean) => {
+    if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    setError("");
+    setMessage("");
     try {
-      if (sentTo) {
-        await confirmProfilePhoneCode(userId, sentTo, code);
-        setPhone("");
-        setCode("");
-        setSentTo("");
-        onPhoneConfirmed();
+      if (checkOnly) {
+        if (await isOwnWhatsAppVerified()) onWhatsAppConfirmed();
+        else
+          setMessage(
+            "We haven’t received the message yet. Tap Send in WhatsApp, then check again.",
+          );
       } else {
-        await sendProfilePhoneCode(number);
-        setSentTo(number);
+        const link = await startWhatsAppVerification();
+        if (link) {
+          setOpened(true);
+          await Linking.openURL(link);
+        } else if (await isOwnWhatsAppVerified()) {
+          onWhatsAppConfirmed();
+        }
       }
     } catch {
-      setError(
-        sentTo
-          ? "Couldn’t confirm that code. Check it or request a new one."
-          : "Couldn’t send an SMS. Check the number or try again shortly.",
-      );
+      setMessage("Couldn’t complete this step. Please try again.");
     } finally {
       lock.current = false;
       setBusy(false);
     }
   };
-  if (!expanded && (skipped || (selfieChecked && phoneChecked))) return null;
+  if (!expanded && (skipped || (selfieChecked && whatsappChecked))) return null;
   return (
     <View style={styles.card}>
       <Text style={styles.title} accessibilityRole="header">
@@ -75,8 +83,8 @@ export function ProfileVerificationCard({
       {!expanded ? (
         <>
           <Text style={styles.copy}>
-            A selfie and a phone check help people feel more confident joining
-            your plans. You can do this later.
+            A selfie and a WhatsApp check help people feel more confident
+            joining your plans. You can do this later.
           </Text>
           <Button title="Proceed" onPress={onProceed} />
           <Button
@@ -88,7 +96,8 @@ export function ProfileVerificationCard({
       ) : (
         <>
           <Text style={styles.copy}>
-            {Number(selfieChecked) + Number(phoneChecked)} of 2 steps complete
+            {Number(selfieChecked) + Number(whatsappChecked)} of 2 steps
+            complete
           </Text>
           <Text style={styles.label}>
             1. Selfie{" "}
@@ -104,64 +113,39 @@ export function ProfileVerificationCard({
             onPress={onSelfie}
           />
           <Text style={styles.label}>
-            2. Phone number {phoneChecked ? "· Complete" : ""}
+            2. WhatsApp {whatsappChecked ? "· Complete" : ""}
           </Text>
-          {!phoneChecked &&
-            (phoneVerificationEnabled ? (
+          {!whatsappChecked &&
+            (whatsappVerificationEnabled ? (
               <>
                 <Text style={styles.copy}>
-                  {sentTo
-                    ? `Enter the SMS code sent to ${sentTo}.`
-                    : "Use your country code. Your number stays private."}
+                  Send the prefilled message to Nearry on WhatsApp. Your
+                  WhatsApp account stays private.
                 </Text>
-                {sentTo ? (
-                  <Input
-                    label="SMS code"
-                    value={code}
-                    onChangeText={(value) => setCode(value.replace(/\D/g, ""))}
-                    keyboardType="number-pad"
-                    textContentType="oneTimeCode"
-                    maxLength={6}
-                    editable={!busy}
-                  />
-                ) : (
-                  <Input
-                    label="Phone number"
-                    placeholder="+91…"
-                    value={phone}
-                    onChangeText={setPhone}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    editable={!busy}
-                  />
-                )}
-                {!!error && (
-                  <Text accessibilityRole="alert" style={styles.copy}>
-                    {error}
-                  </Text>
-                )}
                 <Button
-                  title={sentTo ? "Verify code" : "Send SMS code"}
-                  onPress={() => void handleCode()}
-                  loading={busy}
-                  disabled={sentTo ? code.length !== 6 : !validNumber}
+                  title={
+                    opened ? "Open WhatsApp again" : "Verify with WhatsApp"
+                  }
+                  onPress={() => void run(false)}
+                  disabled={busy}
                 />
-                {!!sentTo && (
+                {opened && (
                   <Button
-                    title="Change number or request a new code"
+                    title="Check verification"
+                    onPress={() => void run(true)}
                     variant="ghost"
                     disabled={busy}
-                    onPress={() => {
-                      setSentTo("");
-                      setCode("");
-                      setError("");
-                    }}
                   />
+                )}
+                {!!message && (
+                  <Text accessibilityRole="alert" style={styles.copy}>
+                    {message}
+                  </Text>
                 )}
               </>
             ) : (
               <Text style={styles.copy}>
-                SMS verification is currently unavailable.
+                WhatsApp verification is currently unavailable.
               </Text>
             ))}
         </>

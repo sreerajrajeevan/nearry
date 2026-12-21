@@ -82,7 +82,7 @@ before(async () => {
     };
   } else db = new PGlite();
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
- create schema auth;create table auth.users(id uuid primary key,email text,phone text,phone_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
+ create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,created_at timestamptz default now());
  alter table storage.objects enable row level security;
@@ -3364,10 +3364,24 @@ test("selfies: audited approval is atomic, one-time, submission-specific and sur
       )
     ).rows[0].verified;
   assert.equal(await verified(), false);
-  await db.query(
-    "update auth.users set phone='919876543210', phone_confirmed_at=now() where id=$1",
-    [p.id],
-  );
+  const challenge = (
+    await asUser(p.id, (tx) =>
+      tx.query("select start_profile_whatsapp_check() as code"),
+    )
+  ).rows[0].code;
+  const finish = (actor: "authenticated" | "service_role") =>
+    asUser(
+      p.id,
+      (tx) =>
+        tx.query("select complete_profile_whatsapp_check($1,$2) as completed", [
+          challenge,
+          "a".repeat(64),
+        ]),
+      actor,
+    );
+  await assert.rejects(finish("authenticated"), /permission denied/);
+  assert.equal((await finish("service_role")).rows[0].completed, true);
+  assert.equal((await finish("service_role")).rows[0].completed, false);
   assert.equal(await verified(), true);
   await asUser(p.id, (tx) => tx.query("select withdraw_personal_selfie()"));
   assert.equal(await verified(), false);
