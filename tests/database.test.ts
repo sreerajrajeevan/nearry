@@ -2569,9 +2569,13 @@ test("participation: Google-style incomplete accounts can browse but must supply
     ),
   );
   // An old onboarding flag alone cannot bypass the new required details.
-  await asUser(user, (tx) =>
-    tx.query("update profiles set age=null where id=$1", [user]),
+  await assert.rejects(
+    asUser(user, (tx) =>
+      tx.query("update profiles set age=null, gender=null where id=$1", [user]),
+    ),
+    /Age and gender cannot be changed/,
   );
+  await db.query("update profiles set age=null where id=$1", [user]);
   await assert.rejects(
     asUser(user, (tx) =>
       tx.query(
