@@ -1,3 +1,68 @@
+create or replace function public.invalidate_selfie_on_avatar_change() returns trigger as $$
+declare r personal_selfie_reviews; old_path text; new_path text;
+begin
+ select * into r from personal_selfie_reviews where user_id=new.id for update;
+ if found and r.status = 'verified' then
+  -- Keep the account's approval and release the old avatar for cleanup.
+  update personal_selfie_reviews set avatar_path=null,avatar_url_at_submission=null
+   where user_id=new.id;
+ elsif found and r.status = 'pending' then
+  update personal_selfie_reviews set status='unverified',selfie_path=null,avatar_url_at_submission=null,avatar_path=null,
+   note='Profile photo changed. You can submit a new selfie.',reviewed_at=now() where user_id=new.id;
+  if r.selfie_path is not null then insert into media_cleanup_jobs(bucket,path)values('selfie_proofs',r.selfie_path) on conflict(path) do nothing;end if;
+ end if;
+ old_path:=split_part(split_part(old.avatar_url,'/storage/v1/object/public/avatars/',2),'?',1);
+ new_path:=split_part(split_part(new.avatar_url,'/storage/v1/object/public/avatars/',2),'?',1);
+ if nullif(old_path,'') is not null and split_part(old_path,'/',1)=new.id::text and old_path is distinct from new_path then
+  insert into media_cleanup_jobs(bucket,path)values('avatars',old_path) on conflict(path) do nothing;
+ end if;
+ return new;
+end;
+$$ language plpgsql security definer set search_path=public,pg_temp;
+
+create or replace function public.is_personal_selfie_checked(p_user uuid)
+returns boolean language sql stable security definer set search_path=public,pg_temp as $$
+  select exists (
+    select 1 from personal_selfie_reviews r join profiles p on p.id = r.user_id
+    where r.user_id = p_user and r.status = 'verified'
+      and p.account_type = 'personal' and account_active(p_user)
+  );
+$$;
+
+-- Restore approvals explicitly invalidated by the old avatar trigger.
+-- A withdrawn review has no note; a newer submission has a different ID.
+update personal_selfie_reviews r
+set status = 'verified', note = null, reviewed_at = approval.approved_at
+from (
+  select target_id, max(created_at) as approved_at
+  from admin_console_audit where action = 'selfie:verified' group by target_id
+) approval
+where r.submission_id = approval.target_id
+  and r.status = 'unverified'
+  and r.note = 'Profile photo changed. You can submit a new selfie.';
+
+create or replace function public.review_personal_selfie(p_user uuid,p_submission uuid,p_decision text,p_note text default '') returns void as $$
+declare p profiles; r personal_selfie_reviews;
+begin
+ if p_decision is null or p_decision not in ('verified','rejected') or char_length(coalesce(p_note,''))>200 then raise exception 'Invalid selfie decision';end if;
+ if p_decision='rejected' and nullif(btrim(p_note),'') is null then raise exception 'Review reason required';end if;
+ -- All avatar/submit/review paths lock profile first, then review.
+ select * into p from profiles where id=p_user for update;
+ select * into r from personal_selfie_reviews where user_id=p_user for update;
+ if r.status is distinct from 'pending' or r.submission_id is distinct from p_submission
+  or r.selfie_path is null or r.submitted_at<=now()-interval '7 days'
+  or p.avatar_url is distinct from r.avatar_url_at_submission then raise exception 'Review unavailable, expired or changed; refresh the queue';end if;
+ if not account_active(p_user) or p.account_type<>'personal' then raise exception 'Review unavailable for an inactive account';end if;
+ if p_decision='verified' and (not exists(select 1 from storage.objects where bucket_id='selfie_proofs' and name=r.selfie_path)
+  or not exists(select 1 from storage.objects where bucket_id='avatars' and name=r.avatar_path)) then raise exception 'Review unavailable: comparison photo is missing';end if;
+ update personal_selfie_reviews set selfie_path=null,status=p_decision,note=case when p_decision='rejected' then btrim(p_note) else null end,reviewed_at=now() where user_id=p_user;
+ insert into media_cleanup_jobs(bucket,path)values('selfie_proofs',r.selfie_path) on conflict(path) do nothing;
+ insert into notifications(user_id,kind,title,body)values(p_user,'selfie_review',
+  case when p_decision='verified' then 'Selfie approved' else 'Your selfie needs another try' end,
+  case when p_decision='verified' then 'Your selfie check is complete. Open Verify profile to see your progress.' else btrim(p_note) end);
+end;
+$$ language plpgsql security definer set search_path=public,pg_temp;
+
 -- Only return a combined public badge. Phone numbers stay in Auth.
 create function public.is_personal_profile_verified(p_user uuid)
 returns boolean

@@ -82,7 +82,7 @@ before(async () => {
     };
   } else db = new PGlite();
   await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
- create schema auth;create table auth.users(id uuid primary key,email text,raw_user_meta_data jsonb default '{}');
+ create schema auth;create table auth.users(id uuid primary key,email text,phone text,phone_confirmed_at timestamptz,raw_user_meta_data jsonb default '{}');
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,created_at timestamptz default now());
  alter table storage.objects enable row level security;
@@ -3243,7 +3243,7 @@ test("selfies: private owner-only media/status and service-only verdicts; pinned
   await assert.rejects(submitSelfie(p.id, p.path), /already pending/);
 });
 
-test("selfies: audited approval is atomic, one-time, submission-specific and invalidated by avatar change", async () => {
+test("selfies: audited approval is atomic, one-time, submission-specific and survives avatar changes", async () => {
   const p = await selfieApplicant(),
     owner = await corePersonal();
   await db.query(
@@ -3312,8 +3312,8 @@ test("selfies: audited approval is atomic, one-time, submission-specific and inv
       )
     ).rows[0],
     {
-      title: "Congrats, you're verified! ✅",
-      body: "Your selfie matched your profile photo. Tap to see your green tick.",
+      title: "Selfie approved",
+      body: "Your selfie check is complete. Open Verify profile to see your progress.",
     },
   );
   assert.equal(
@@ -3352,7 +3352,21 @@ test("selfies: audited approval is atomic, one-time, submission-specific and inv
       `https://project.supabase.co/storage/v1/object/public/avatars/${nextAvatar}`,
     ]),
   );
-  assert.equal(await checkedSelfie(p.id), false);
+  assert.equal(await checkedSelfie(p.id), true);
+  const verified = async () =>
+    (
+      await asUser(p.id, (tx) =>
+        tx.query("select is_personal_profile_verified($1) as verified", [p.id]),
+      )
+    ).rows[0].verified;
+  assert.equal(await verified(), false);
+  await db.query(
+    "update auth.users set phone='919876543210', phone_confirmed_at=now() where id=$1",
+    [p.id],
+  );
+  assert.equal(await verified(), true);
+  await asUser(p.id, (tx) => tx.query("select withdraw_personal_selfie()"));
+  assert.equal(await verified(), false);
   assert.equal(
     (
       await db.query(
