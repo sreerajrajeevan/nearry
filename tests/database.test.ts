@@ -2569,9 +2569,13 @@ test("participation: Google-style incomplete accounts can browse but must supply
     ),
   );
   // An old onboarding flag alone cannot bypass the new required details.
-  await asUser(user, (tx) =>
-    tx.query("update profiles set age=null where id=$1", [user]),
+  await assert.rejects(
+    asUser(user, (tx) =>
+      tx.query("update profiles set age=null, gender=null where id=$1", [user]),
+    ),
+    /Age and gender cannot be changed/,
   );
+  await db.query("update profiles set age=null where id=$1", [user]);
   await assert.rejects(
     asUser(user, (tx) =>
       tx.query(
@@ -3243,7 +3247,7 @@ test("selfies: private owner-only media/status and service-only verdicts; pinned
   await assert.rejects(submitSelfie(p.id, p.path), /already pending/);
 });
 
-test("selfies: audited approval is atomic, one-time, submission-specific and invalidated by avatar change", async () => {
+test("selfies: audited approval is atomic, one-time, submission-specific and survives avatar changes", async () => {
   const p = await selfieApplicant(),
     owner = await corePersonal();
   await db.query(
@@ -3312,8 +3316,8 @@ test("selfies: audited approval is atomic, one-time, submission-specific and inv
       )
     ).rows[0],
     {
-      title: "Congrats, you're verified! ✅",
-      body: "Your selfie matched your profile photo. Tap to see your green tick.",
+      title: "Selfie approved",
+      body: "Your selfie check is complete. Open Verify profile to see your progress.",
     },
   );
   assert.equal(
@@ -3352,7 +3356,35 @@ test("selfies: audited approval is atomic, one-time, submission-specific and inv
       `https://project.supabase.co/storage/v1/object/public/avatars/${nextAvatar}`,
     ]),
   );
-  assert.equal(await checkedSelfie(p.id), false);
+  assert.equal(await checkedSelfie(p.id), true);
+  const verified = async () =>
+    (
+      await asUser(p.id, (tx) =>
+        tx.query("select is_personal_profile_verified($1) as verified", [p.id]),
+      )
+    ).rows[0].verified;
+  assert.equal(await verified(), false);
+  const challenge = (
+    await asUser(p.id, (tx) =>
+      tx.query("select start_profile_whatsapp_check() as code"),
+    )
+  ).rows[0].code;
+  const finish = (actor: "authenticated" | "service_role") =>
+    asUser(
+      p.id,
+      (tx) =>
+        tx.query("select complete_profile_whatsapp_check($1,$2) as completed", [
+          challenge,
+          "a".repeat(64),
+        ]),
+      actor,
+    );
+  await assert.rejects(finish("authenticated"), /permission denied/);
+  assert.equal((await finish("service_role")).rows[0].completed, true);
+  assert.equal((await finish("service_role")).rows[0].completed, false);
+  assert.equal(await verified(), true);
+  await asUser(p.id, (tx) => tx.query("select withdraw_personal_selfie()"));
+  assert.equal(await verified(), false);
   assert.equal(
     (
       await db.query(

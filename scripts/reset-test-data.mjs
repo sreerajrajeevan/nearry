@@ -40,6 +40,7 @@ export const CLEAR_TABLES = [
   "post_locations",
   "venue_photos",
   "personal_selfie_reviews",
+  "profile_whatsapp_checks",
   "personal_selfie_challenges",
   "verification_review_jobs",
   "join_requests",

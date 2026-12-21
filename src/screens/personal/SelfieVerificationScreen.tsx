@@ -173,7 +173,7 @@ export function SelfieVerificationScreen({ navigation }: Props) {
         <PageHeading
           title={
             review.status === "verified" && !loading
-              ? "You’re verified."
+              ? "Selfie approved."
               : "A face to your hello."
           }
           greeting="SELFIE CHECK"
@@ -354,15 +354,17 @@ function StatusHero({
     const day = formatDay(review.reviewedAt);
     return (
       <View style={[styles.hero, styles.heroVerified]}>
-        <VerifiedAvatar name={name} uri={avatarUrl} verified />
-        <Text style={styles.heroTitle}>Green tick is on</Text>
+        <VerifiedAvatar name={name} uri={avatarUrl} verified={false} />
+        <Text style={styles.heroTitle}>Selfie check complete</Text>
         <Text style={styles.heroBody}>
-          A reviewer matched your selfie to your profile photo
+          A reviewer matched your selfie to the profile photo you submitted
           {day ? ` on ${day}` : ""}.
         </Text>
         <View style={styles.points}>
-          <Point icon="user-check" text="Shows on your profile" />
-          <Point icon="map-pin" text="Shows on the plans you host" />
+          <Point
+            icon="user-check"
+            text="Changing your photo keeps this check"
+          />
           <Point icon="lock" text="Your selfie stays private" />
         </View>
       </View>

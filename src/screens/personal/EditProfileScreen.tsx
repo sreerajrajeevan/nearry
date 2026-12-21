@@ -2,20 +2,14 @@ import { Alert } from "../../services/appAlert";
 import { BackButton } from "../../components/BackButton";
 import { PageHeading } from "../../components/PageHeading";
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from "react-native";
+import { Text, StyleSheet, ScrollView, TouchableOpacity } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
 import { Input } from "../../components/Input";
 import { EmptyState } from "../../components/EmptyState";
 import { Avatar } from "../../components/Avatar";
-import { colors, typography, spacing, surfaces } from "../../theme";
+import { colors, typography, spacing } from "../../theme";
 import { PersonalStackParamList } from "../../navigation/types";
 import { useAuth } from "../../store/AuthContext";
 import { updateProfile } from "../../services/profile";
@@ -24,36 +18,10 @@ import { useAvatarPicker } from "../../hooks/useAvatarPicker";
 
 type Props = NativeStackScreenProps<PersonalStackParamList, "EditProfile">;
 
-const INTERESTS = [
-  "Sports",
-  "Food",
-  "Music",
-  "Outdoors",
-  "Games",
-  "Culture",
-  "Nightlife",
-];
-
-// Same words and order as sign-up.
-const GENDERS = [
-  { value: "female", label: "Woman" },
-  { value: "male", label: "Man" },
-  { value: "other", label: "Other" },
-] as const;
-
-/** Edit photo, name, bio, gender and interests. */
 export function EditProfileScreen({ navigation }: Props) {
   const { pickAvatar, avatarCropper } = useAvatarPicker();
   const { profile, refreshProfile } = useAuth();
   const [name, setName] = useState(profile?.displayName ?? "");
-  const [age, setAge] = useState(profile?.age?.toString() ?? "");
-  const [bio, setBio] = useState(profile?.bio ?? "");
-  const [interests, setInterests] = useState<string[]>(
-    profile?.interests ?? [],
-  );
-  const [gender, setGender] = useState<"male" | "female" | "other" | undefined>(
-    profile?.gender,
-  );
   const [avatarUri, setAvatarUri] = useState<string | undefined>(
     profile?.avatarUrl,
   );
@@ -69,11 +37,6 @@ export function EditProfileScreen({ navigation }: Props) {
       </Screen>
     );
   }
-
-  const toggle = (tag: string) =>
-    setInterests((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
-    );
 
   const onPickPhoto = async () => {
     try {
@@ -101,16 +64,9 @@ export function EditProfileScreen({ navigation }: Props) {
       setFormError("Keep the name under 40 characters.");
       return;
     }
-    if (
-      age &&
-      (!/^\d{2,3}$/.test(age) || Number(age) < 18 || Number(age) > 100)
-    ) {
-      setFormError("Enter an age between 18 and 100.");
-      return;
-    }
     setSaving(true);
     try {
-      let avatarUrl = profile.avatarUrl;
+      let avatarUrl: string | undefined;
       if (newPhoto) {
         setUploading(true);
         avatarUrl = await uploadAvatar(profile.id, newPhoto);
@@ -119,10 +75,6 @@ export function EditProfileScreen({ navigation }: Props) {
       await updateProfile(profile.id, {
         displayName: trimmed,
         avatarUrl,
-        bio: bio.trim(),
-        interests,
-        gender: gender ?? null,
-        age: age ? Number(age) : null,
       });
       await refreshProfile();
       navigation.goBack();
@@ -166,66 +118,6 @@ export function EditProfileScreen({ navigation }: Props) {
           onChangeText={setName}
           maxLength={40}
         />
-        <Input
-          label="Bio"
-          value={bio}
-          onChangeText={setBio}
-          maxLength={500}
-          multiline
-          numberOfLines={3}
-          style={styles.multiline}
-          placeholder="A line about you"
-        />
-
-        <Text style={styles.fieldLabel}>Gender</Text>
-        <View style={styles.chips}>
-          {GENDERS.map((g) => {
-            const sel = gender === g.value;
-            return (
-              <TouchableOpacity
-                key={g.value}
-                activeOpacity={0.7}
-                onPress={() => setGender(sel ? undefined : g.value)}
-                style={[styles.chip, sel && styles.chipSel]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: sel }}
-              >
-                <Text style={[styles.chipText, sel && styles.chipTextSel]}>
-                  {g.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <Input
-          label="Age (private)"
-          value={age}
-          onChangeText={(text) => setAge(text.replace(/\D/g, ""))}
-          keyboardType="number-pad"
-          maxLength={3}
-        />
-        <Text style={styles.fieldLabel}>Interests</Text>
-        <View style={styles.chips}>
-          {INTERESTS.map((tag) => {
-            const sel = interests.includes(tag);
-            return (
-              <TouchableOpacity
-                key={tag}
-                activeOpacity={0.7}
-                onPress={() => toggle(tag)}
-                style={[styles.chip, sel && styles.chipSel]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: sel }}
-              >
-                <Text style={[styles.chipText, sel && styles.chipTextSel]}>
-                  {tag}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
         {formError ? <Text style={styles.formError}>{formError}</Text> : null}
         <Button
           title="Save changes"
@@ -241,13 +133,6 @@ export function EditProfileScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   scroll: { paddingBottom: spacing.xl },
-  header: {
-    ...typography.display,
-    fontSize: 32,
-    color: colors.text,
-    marginTop: spacing.sm,
-    marginBottom: spacing.md,
-  },
   photoRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -255,30 +140,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   photoLink: { ...typography.label, color: colors.accent },
-  multiline: { height: 88, textAlignVertical: "top", paddingTop: spacing.md },
-  fieldLabel: {
-    ...typography.body,
-    color: colors.textDim,
-    marginBottom: spacing.sm,
-    marginTop: spacing.lg,
-  },
-  chips: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  chip: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-  },
-  chipSel: { ...surfaces.selected },
-  chipText: { ...typography.bodySmall, color: colors.text },
-  chipTextSel: { color: colors.onGold },
   formError: {
     ...typography.body,
     color: colors.red,

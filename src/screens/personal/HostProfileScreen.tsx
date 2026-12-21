@@ -14,7 +14,7 @@ import { PostRow } from "../../components/PostRow";
 import { SafetyActions } from "../../components/SafetyActions";
 import { useLiveQuery } from "../../hooks/useLiveQuery";
 import { getPublicProfile } from "../../services/profile";
-import { isPersonalSelfieChecked } from "../../services/selfieVerification";
+import { isPersonalProfileVerified } from "../../services/profileVerification";
 import { listPostsPage, subscribeToPosts } from "../../services/posts";
 import { useAuth } from "../../store/AuthContext";
 import { colors, typography, weight } from "../../theme";
@@ -33,11 +33,11 @@ export function HostProfileScreen({
   const { data, state, error, refresh } = useLiveQuery(
     `host:${userId}`,
     async () => {
-      const [host, selfieChecked] = await Promise.all([
+      const [host, profileVerified] = await Promise.all([
         getPublicProfile(userId, name),
-        isPersonalSelfieChecked(userId).catch(() => false),
+        isPersonalProfileVerified(userId).catch(() => false),
       ]);
-      return { host, selfieChecked };
+      return { host, profileVerified };
     },
     subscribeToPosts,
   );
@@ -74,9 +74,7 @@ export function HostProfileScreen({
               <Text accessibilityRole="header" style={styles.name}>
                 {displayName}
               </Text>
-              {data?.selfieChecked && (
-                <Badge label="Selfie checked" tone="green" />
-              )}
+              {data?.profileVerified && <Badge label="Verified" tone="green" />}
               {host?.bio ? (
                 <Text style={styles.bio}>{host.bio}</Text>
               ) : (

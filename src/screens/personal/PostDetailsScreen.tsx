@@ -480,7 +480,7 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
               </Text>
             )}
           </View>
-          {data?.selfieChecked && <Badge label="Selfie checked" tone="green" />}
+          {data?.profileVerified && <Badge label="Verified" tone="green" />}
           {!isHost && (
             <Icon name="chevron-right" size={18} color={colors.textDim} />
           )}
@@ -514,7 +514,13 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
                   name={person.name}
                   avatarUrl={person.avatar}
                   size={32}
-                  subtitle={person.id === myId ? "You" : "Going"}
+                  subtitle={
+                    person.verified
+                      ? "Verified"
+                      : person.id === myId
+                        ? "You"
+                        : "Going"
+                  }
                   onPress={() =>
                     navigation.navigate("HostProfile", {
                       userId: person.id,
