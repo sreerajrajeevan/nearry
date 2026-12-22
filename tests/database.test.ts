@@ -3363,25 +3363,6 @@ test("selfies: audited approval is atomic, one-time, submission-specific and sur
         tx.query("select is_personal_profile_verified($1) as verified", [p.id]),
       )
     ).rows[0].verified;
-  assert.equal(await verified(), false);
-  const challenge = (
-    await asUser(p.id, (tx) =>
-      tx.query("select start_profile_whatsapp_check() as code"),
-    )
-  ).rows[0].code;
-  const finish = (actor: "authenticated" | "service_role") =>
-    asUser(
-      p.id,
-      (tx) =>
-        tx.query("select complete_profile_whatsapp_check($1,$2) as completed", [
-          challenge,
-          "a".repeat(64),
-        ]),
-      actor,
-    );
-  await assert.rejects(finish("authenticated"), /permission denied/);
-  assert.equal((await finish("service_role")).rows[0].completed, true);
-  assert.equal((await finish("service_role")).rows[0].completed, false);
   assert.equal(await verified(), true);
   await asUser(p.id, (tx) => tx.query("select withdraw_personal_selfie()"));
   assert.equal(await verified(), false);

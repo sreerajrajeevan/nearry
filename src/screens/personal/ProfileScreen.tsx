@@ -26,7 +26,6 @@ import {
   SelfieReview,
 } from "../../services/selfieVerification";
 import { ProfileVerificationCard } from "../../components/ProfileVerificationCard";
-import { isOwnWhatsAppVerified } from "../../services/profileVerification";
 import { RouteProp, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useCallback } from "react";
 import { useUnreadCounts } from "../../hooks/useUnreadCounts";
@@ -37,15 +36,7 @@ export function ProfileScreen({ navigation }: Props) {
   const { profile, session, demoMode, signOut, enterDemoMode } = useAuth();
   const { notifications, messages } = useUnreadCounts();
   const [selfieChecked, setSelfieChecked] = useState(false);
-  const [whatsappChecked, setWhatsAppChecked] = useState(false);
-  const [verificationOpen, setVerificationOpen] = useState(false);
   const [profileVisit, setProfileVisit] = useState(0);
-  const profileScroll = useRef<ScrollView>(null);
-  const verifiedProfile = selfieChecked && whatsappChecked;
-  const openVerification = () => {
-    setVerificationOpen(true);
-    profileScroll.current?.scrollTo({ y: 0, animated: true });
-  };
   const [review, setReview] = useState<SelfieReview>({ status: "unverified" });
   const [reviewLoaded, setReviewLoaded] = useState(false);
   const route = useRoute<RouteProp<PersonalTabParamList, "Profile">>();
@@ -65,13 +56,6 @@ export function ProfileScreen({ navigation }: Props) {
           .catch(() => {
             if (alive) setSelfieChecked(false);
           });
-        void isOwnWhatsAppVerified()
-          .then((checked) => {
-            if (alive) setWhatsAppChecked(checked);
-          })
-          .catch(() => {
-            if (alive) setWhatsAppChecked(false);
-          });
         void getMySelfieReview(profile.id)
           .then((next) => {
             if (alive) setReview(next);
@@ -82,7 +66,6 @@ export function ProfileScreen({ navigation }: Props) {
           });
       } else {
         setSelfieChecked(false);
-        setWhatsAppChecked(false);
         setReview({ status: "unverified" });
         setReviewLoaded(true);
       }
@@ -95,7 +78,7 @@ export function ProfileScreen({ navigation }: Props) {
     if (!profile || !reviewLoaded) return;
     let alive = true;
     const key = verifiedSeenKey(profile.id);
-    const verified = verifiedProfile && review.status === "verified";
+    const verified = selfieChecked && review.status === "verified";
     void AsyncStorage.getItem(key)
       .catch(() => null)
       .then((seen) => {
@@ -130,7 +113,7 @@ export function ProfileScreen({ navigation }: Props) {
   }, [
     profile?.id,
     reviewLoaded,
-    verifiedProfile,
+    selfieChecked,
     review.status,
     review.reviewedAt,
     celebrateParam,
@@ -172,7 +155,6 @@ export function ProfileScreen({ navigation }: Props) {
   return (
     <Screen>
       <ScrollView
-        ref={profileScroll}
         keyboardShouldPersistTaps="handled"
         testID="profile-screen"
         showsVerticalScrollIndicator={false}
@@ -196,14 +178,14 @@ export function ProfileScreen({ navigation }: Props) {
           <VerifiedAvatar
             name={profile.displayName || "Neighbour"}
             uri={profile.avatarUrl}
-            verified={verifiedProfile}
+            verified={selfieChecked}
             celebrate={celebrate}
             onCelebrated={() => setJustVerified(true)}
           />
           <Text style={styles.name} numberOfLines={1}>
             {profile.displayName || "Your profile"}
           </Text>
-          {verifiedProfile && (!celebrate || justVerified) ? (
+          {selfieChecked && (!celebrate || justVerified) ? (
             <View style={styles.verifiedRow}>
               <View style={styles.verifiedPill}>
                 <Icon name="check-circle" size={13} color={colors.success} />
@@ -264,11 +246,7 @@ export function ProfileScreen({ navigation }: Props) {
             key={`${profile.id}:${profileVisit}`}
             selfieChecked={selfieChecked}
             selfiePending={review.status === "pending"}
-            whatsappChecked={whatsappChecked}
-            expanded={verificationOpen}
-            onProceed={openVerification}
             onSelfie={() => navigation.navigate("SelfieVerification")}
-            onWhatsAppConfirmed={() => setWhatsAppChecked(true)}
           />
         )}
         <View style={styles.quick}>
@@ -330,8 +308,8 @@ export function ProfileScreen({ navigation }: Props) {
           <AccountMenuRow
             icon="shield"
             title="Verify profile"
-            hint="Selfie and WhatsApp"
-            onPress={openVerification}
+            hint="Selfie review"
+            onPress={() => navigation.navigate("SelfieVerification")}
           />
           <View style={styles.divider} />
           <AccountMenuRow
