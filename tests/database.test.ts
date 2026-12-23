@@ -7843,7 +7843,7 @@ test("security: trigger functions run as triggers but cannot be called through t
   assert.ok(pid);
 });
 
-test("security: the API refuses writes to PostGIS reference tables", async () => {
+test("security: the API refuses direct access to PostGIS reference objects", async () => {
   const check = (method: string, path: string) =>
     asUser(
       null,
@@ -7859,15 +7859,17 @@ test("security: the API refuses writes to PostGIS reference tables", async () =>
     "/spatial_ref_sys",
     "/geometry_columns",
     "/geography_columns",
+    "/rpc/st_estimatedextent",
+    "/rest/v1/spatial_ref_sys/",
   ]) {
-    for (const method of ["POST", "PATCH", "DELETE", "PUT"])
+    for (const method of ["GET", "HEAD", "OPTIONS", "POST", "PATCH", "DELETE", "PUT"])
       await assert.rejects(
         check(method, path),
-        /read-only/,
+        /unavailable through the API/,
         `${method} ${path}`,
       );
-    assert.equal(await check("GET", path), "allowed");
   }
+  assert.equal(await check("GET", "/posts"), "allowed");
   assert.equal(await check("POST", "/posts"), "allowed");
   assert.equal(await check("POST", "/rpc/discover_posts"), "allowed");
   // Missing request settings (direct SQL, cron, tests) never block anything.
