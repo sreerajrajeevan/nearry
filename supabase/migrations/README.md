@@ -173,3 +173,17 @@ as PostgREST's `db_pre_request` on the `authenticator` role and refuses writes
 to `spatial_ref_sys`, `geometry_columns` and `geography_columns` through the
 API. If PostgREST ever reports that function missing, every API call fails:
 restore it, or run `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`.
+
+## PostGIS API access (00088)
+
+The pre-request guard now refuses reads as well as writes to PostGIS reference
+objects, including the estimated-extent RPC. App location queries continue to
+run inside their normal database functions.
+
+The hosted Security Advisor still reports public.spatial_ref_sys because
+supabase_admin owns PostGIS and its grants. This migration is an API safeguard.
+Clearing the finding requires moving PostGIS into the unexposed extensions schema.
+Coordinate the move with Supabase Support and update the location functions'
+search paths as part of that change. Preserve the existing location columns,
+indexes and reference data. Supabase documents the supported process at
+https://supabase.com/kb/troubleshooting/security-advisor-flags-spatial_ref_sys-and-other-postgis-objects-in-the-public-schema-f9d408
