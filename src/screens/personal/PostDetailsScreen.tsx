@@ -1,3 +1,4 @@
+import { DeclineRequestButton } from "../../components/DeclineRequestButton";
 import { assertLive } from "../../services/demoGuard";
 import { Alert } from "../../services/appAlert";
 import { PlanDetailsSkeleton } from "../../components/Skeletons";
@@ -53,7 +54,6 @@ import { cancelPost, deletePost, subscribeToPosts } from "../../services/posts";
 import {
   approveRequest,
   cancelParticipation,
-  declineRequest,
   requestToJoin,
   withdrawRequest,
 } from "../../services/joinRequests";
@@ -601,16 +601,12 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
                       })
                     }
                   />
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    activeOpacity={0.7}
+                  <DeclineRequestButton
+                    requestId={r.id}
+                    planTitle={post.title}
                     disabled={busy !== null}
-                    onPress={() => run(`d${r.id}`, () => declineRequest(r.id))}
-                  >
-                    <Text style={styles.declineLink}>
-                      {busy === `d${r.id}` ? "…" : "Decline"}
-                    </Text>
-                  </TouchableOpacity>
+                    onDeclined={() => void run(`d${r.id}`, async () => {})}
+                  />
                   <TouchableOpacity
                     accessibilityRole="button"
                     activeOpacity={0.7}
