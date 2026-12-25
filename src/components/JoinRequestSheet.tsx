@@ -17,11 +17,12 @@ import { Icon } from "./Icon";
 import { JOIN_NOTE_MAX } from "../services/joinRequests";
 import { colors, radius, typography, weight } from "../theme";
 
-/** Confirms a join request with an optional note that only the host sees. */
+/** Confirms joining or declining a plan request with an optional note. */
 export function JoinRequestSheet({
   visible,
   planTitle,
   hostName,
+  intent = "join",
   placeholder = "Anything the host should know? e.g. I’ll bring the football",
   sending = false,
   error = "",
@@ -32,6 +33,7 @@ export function JoinRequestSheet({
   visible: boolean;
   planTitle: string;
   hostName: string;
+  intent?: "join" | "decline";
   placeholder?: string;
   sending?: boolean;
   error?: string;
@@ -72,13 +74,23 @@ export function JoinRequestSheet({
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="none"
             >
-              <Text style={styles.title}>Ask to join</Text>
+              <Text style={styles.title}>
+                {intent === "decline" ? "Decline request?" : "Ask to join"}
+              </Text>
               <Text style={styles.plan} numberOfLines={2}>
                 {planTitle}
               </Text>
-              <Text style={styles.label}>Message to {hostName} (optional)</Text>
+              <Text style={styles.label}>
+                {intent === "decline"
+                  ? "Reason (optional)"
+                  : `Message to ${hostName} (optional)`}
+              </Text>
               <TextInput
-                accessibilityLabel={`Message to ${hostName}, optional`}
+                accessibilityLabel={
+                  intent === "decline"
+                    ? "Reason for declining, optional"
+                    : `Message to ${hostName}, optional`
+                }
                 value={note}
                 onChangeText={setNote}
                 placeholder={placeholder}
@@ -92,7 +104,9 @@ export function JoinRequestSheet({
               <View style={styles.metaRow}>
                 <Icon name="lock" size={13} color={colors.textDim} />
                 <Text style={styles.meta}>
-                  Only the host sees this, with your request.
+                  {intent === "decline"
+                    ? "The requester will see this reason in their notification."
+                    : "Only the host sees this, with your request."}
                 </Text>
                 <Text style={styles.count}>
                   {note.length}/{JOIN_NOTE_MAX}
@@ -104,7 +118,9 @@ export function JoinRequestSheet({
                 </Text>
               )}
               <Button
-                title="Send request"
+                title={
+                  intent === "decline" ? "Decline request" : "Send request"
+                }
                 loading={sending}
                 onPress={() => onSend(note)}
               />
