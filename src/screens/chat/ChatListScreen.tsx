@@ -1,3 +1,4 @@
+import { DeclineRequestButton } from "../../components/DeclineRequestButton";
 import { RequestNote } from "../../components/RequestNote";
 import { RowListSkeleton } from "../../components/Skeletons";
 import { haptic } from "../../services/haptics";
@@ -32,7 +33,6 @@ import { listConversations } from "../../services/chat";
 import { listPlanGroups, PlanGroup } from "../../services/planGroups";
 import {
   approveRequest,
-  declineRequest,
   listPendingRequestsForHost,
   HostJoinRequest,
 } from "../../services/joinRequests";
@@ -195,13 +195,13 @@ export function ChatListScreen({ navigation }: Props) {
       };
     }, [load, profile?.id]),
   );
-  const actOnRequest = async (r: HostJoinRequest, accept: boolean) => {
+  const actOnRequest = async (r: HostJoinRequest) => {
     if (actionLock.current) return;
     actionLock.current = true;
     setBusyKey(r.id);
     try {
-      await (accept ? approveRequest(r.id) : declineRequest(r.id));
-      if (accept) haptic("success");
+      await approveRequest(r.id);
+      haptic("success");
       // The database's approved roster is the group roster; no separate chat write.
       await load(true);
     } catch (e) {
@@ -479,17 +479,17 @@ export function ChatListScreen({ navigation }: Props) {
                       <Text style={[styles.time, { flex: 1 }]}>
                         Requested {chatTime(r.createdAt, now)}
                       </Text>
-                      <Button
-                        title="Decline"
-                        variant="ghost"
+                      <DeclineRequestButton
+                        requestId={r.id}
+                        planTitle={r.postTitle}
                         disabled={!!busyKey}
-                        onPress={() => void actOnRequest(r, false)}
+                        onDeclined={() => void load(true)}
                       />
                       <Button
                         variant="solid"
                         title={busyKey === r.id ? "Updating…" : "Accept"}
                         disabled={!!busyKey}
-                        onPress={() => void actOnRequest(r, true)}
+                        onPress={() => void actOnRequest(r)}
                       />
                     </View>
                   </View>

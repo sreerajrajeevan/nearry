@@ -847,3 +847,24 @@ test("a host's public profile reads only public columns", async () => {
     bio: "Morning runs and filter coffee.",
   });
 });
+
+test("declining sends an optional reason and validates its length before the RPC", async () => {
+  const requests = await import("../src/services/joinRequests");
+  handler = () => null;
+  await requests.declineRequest("request-1", "  Group is already arranged  ");
+  assert.deepEqual(calls.at(-1)?.body, {
+    p_request_id: "request-1",
+    p_reason: "Group is already arranged",
+  });
+  await requests.declineRequest("request-2");
+  assert.deepEqual(calls.at(-1)?.body, {
+    p_request_id: "request-2",
+    p_reason: null,
+  });
+  calls.length = 0;
+  await assert.rejects(
+    requests.declineRequest("request-3", "x".repeat(281)),
+    /280/,
+  );
+  assert.equal(calls.length, 0);
+});

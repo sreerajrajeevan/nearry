@@ -8671,3 +8671,68 @@ test("a limited annual offer shares quantity across the whole promotion", async 
     walk_in: true,
   });
 });
+
+test("hosts can decline with an optional reason and only the requester is notified", async () => {
+  const pid = await post();
+  const rid = await request(b, pid);
+  const decline = (actor: string, reason: string | null) =>
+    asUser(actor, (tx) =>
+      tx.query("select decline_join_request($1,$2)", [rid, reason]),
+    );
+
+  await assert.rejects(decline(outsider, "Not my plan"), /only the host/);
+  await assert.rejects(decline(b, "My own request"), /only the host/);
+  await assert.rejects(decline(host, "x".repeat(281)), /280/);
+  assert.equal(
+    (await db.query("select status from join_requests where id=$1", [rid]))
+      .rows[0].status,
+    "pending",
+  );
+
+  await decline(host, "  We already have enough goalkeepers.  ");
+  const row = (
+    await db.query(
+      "select status,decline_count,decline_reason from join_requests where id=$1",
+      [rid],
+    )
+  ).rows[0];
+  assert.deepEqual(row, {
+    status: "declined",
+    decline_count: 1,
+    decline_reason: "We already have enough goalkeepers.",
+  });
+  const notes = (
+    await db.query(
+      "select user_id,body from notifications where ref_id=$1 and kind='request_declined'",
+      [pid],
+    )
+  ).rows;
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].user_id, b);
+  assert.match(notes[0].body, /Reason: We already have enough goalkeepers\./);
+  await assert.rejects(decline(host, "Changed reason"), /not pending/);
+
+  const fresh = await request(b, pid);
+  await asUser(host, (tx) =>
+    tx.query("select decline_join_request($1,$2)", [fresh, "   "]),
+  );
+  const blank = (
+    await db.query("select decline_reason from join_requests where id=$1", [
+      fresh,
+    ])
+  ).rows[0];
+  assert.equal(blank.decline_reason, null);
+
+  const oldClientRequest = await request(c, await post());
+  await asUser(host, (tx) =>
+    tx.query("select decline_join_request($1)", [oldClientRequest]),
+  );
+  assert.equal(
+    (
+      await db.query("select status from join_requests where id=$1", [
+        oldClientRequest,
+      ])
+    ).rows[0].status,
+    "declined",
+  );
+});

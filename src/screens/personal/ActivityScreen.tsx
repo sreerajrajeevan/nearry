@@ -1,3 +1,4 @@
+import { DeclineRequestButton } from "../../components/DeclineRequestButton";
 import { usePagedQuery } from "../../hooks/usePagedQuery";
 import {
   listMyRequestsPage,
@@ -42,7 +43,6 @@ import { listPosts, subscribeToPosts } from "../../services/posts";
 import {
   approveRequest,
   cancelParticipation,
-  declineRequest,
   listMyRequests,
   listRequestsForPost,
   withdrawRequest,
@@ -548,15 +548,15 @@ export function ActivityScreen() {
                       </View>
                       <RequestNote note={request.note} />
                       <View style={styles.actions}>
-                        <Button
-                          title="Decline"
+                        <DeclineRequestButton
+                          requestId={request.id}
+                          planTitle={post.title}
                           variant="secondary"
                           disabled={busy !== null}
-                          loading={busy === `decline:${request.id}`}
-                          onPress={() =>
+                          onDeclined={() =>
                             void run(
                               `decline:${request.id}`,
-                              () => declineRequest(request.id),
+                              async () => {},
                               "Request declined.",
                             )
                           }
