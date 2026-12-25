@@ -188,8 +188,12 @@ export async function approveRequest(
 }
 
 /** Host declines a pending request through the authorized RPC. */
-export async function declineRequest(requestId: string): Promise<void> {
+export async function declineRequest(
+  requestId: string,
+  reason?: string,
+): Promise<void> {
   assertLive("decline requests");
+  const cleanReason = cleanJoinNote(reason);
   if (useMock()) {
     const r = mockRequests.find((x) => x.id === requestId);
     if (!r || r.status !== "pending")
@@ -200,6 +204,7 @@ export async function declineRequest(requestId: string): Promise<void> {
   const supabase = getSupabase()!;
   const { error } = await supabase.rpc("decline_join_request", {
     p_request_id: requestId,
+    p_reason: cleanReason ?? null,
   });
   if (error) throw new Error(error.message);
 }
