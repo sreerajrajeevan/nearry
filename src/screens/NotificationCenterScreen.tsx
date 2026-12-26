@@ -20,7 +20,7 @@ import { colors, typography, spacing, weight } from "../theme";
 import { useAuth } from "../store/AuthContext";
 import type { AppNotification } from "../services/mappers";
 import type { Cursor } from "../utils/pagination";
-import { notificationTarget } from "../utils/notificationTarget";
+import { openAppNotification } from "../services/openNotification";
 import { timeAgo } from "../utils/format";
 import {
   filterNotifications,
@@ -161,8 +161,9 @@ export function NotificationCenterScreen({
         );
       });
     if (profile) {
-      const target = notificationTarget(n, profile.accountType);
-      navigation.navigate(target.screen, target.params);
+      openAppNotification(n, profile.accountType, (screen, params) =>
+        navigation.navigate(screen, params),
+      );
     }
   };
   const filters = filtersFor(

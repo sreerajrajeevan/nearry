@@ -11,7 +11,8 @@ import {
   View,
 } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import * as ImagePicker from "expo-image-picker";
+import { Camera } from "expo-camera";
+import { SelfieCamera } from "../../components/SelfieCamera";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
@@ -44,6 +45,7 @@ export function SelfieVerificationScreen({ navigation }: Props) {
   const [review, setReview] = useState<SelfieReview>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,10 +90,12 @@ export function SelfieVerificationScreen({ navigation }: Props) {
       active.current++;
       setReview(EMPTY);
       setPhoto(null);
+      setCameraOpen(false);
       setAgreed(false);
       void refresh();
       return () => {
         active.current++;
+        setCameraOpen(false);
       };
     }, [refresh]),
   );
@@ -108,7 +112,7 @@ export function SelfieVerificationScreen({ navigation }: Props) {
     }
     captureLock.current = true;
     try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      const permission = await Camera.requestCameraPermissionsAsync();
       if (run !== active.current) return;
       if (!permission.granted) {
         Alert.alert(
@@ -117,16 +121,7 @@ export function SelfieVerificationScreen({ navigation }: Props) {
         );
         return;
       }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ["images"],
-        cameraType: ImagePicker.CameraType.front,
-        allowsEditing: false,
-        quality: 0.65,
-      });
-      if (run === active.current && !result.canceled && result.assets[0]?.uri) {
-        setPhoto(result.assets[0].uri);
-        setAgreed(false);
-      }
+      setCameraOpen(true);
     } catch (e) {
       if (run !== active.current) return;
       Alert.alert(
@@ -165,6 +160,16 @@ export function SelfieVerificationScreen({ navigation }: Props) {
     review.status === "unverified" || review.status === "rejected";
   return (
     <Screen padded={false}>
+      {cameraOpen && (
+        <SelfieCamera
+          onClose={() => setCameraOpen(false)}
+          onCapture={(uri) => {
+            setPhoto(uri);
+            setAgreed(false);
+            setCameraOpen(false);
+          }}
+        />
+      )}
       <ScrollView
         contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"

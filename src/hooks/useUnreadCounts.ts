@@ -3,7 +3,7 @@ import {
   getNotification,
   markNotificationRead,
 } from "../services/notifications";
-import { notificationTarget } from "../utils/notificationTarget";
+import { openAppNotification } from "../services/openNotification";
 import { navigationRef } from "../navigation/navigationRef";
 import { AppState } from "react-native";
 import { useEffect } from "react";
@@ -63,11 +63,12 @@ export function usePushSetup() {
           return;
         }
         if (!navigationRef.isReady()) return;
-        const route = notificationTarget(notice, profile.accountType);
         opened.add(id);
-        navigationRef.navigate(
-          profile.accountType === "business" ? "BusinessApp" : "PersonalApp",
-          { screen: route.screen, params: route.params },
+        openAppNotification(notice, profile.accountType, (screen, params) =>
+          navigationRef.navigate(
+            profile.accountType === "business" ? "BusinessApp" : "PersonalApp",
+            { screen, params },
+          ),
         );
         await markNotificationRead(id);
         await Notifications.clearLastNotificationResponseAsync();
