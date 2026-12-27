@@ -109,14 +109,15 @@ notification key when it asks.
 - Privacy policy URL: https://getnearry.com/privacy.html
 - Support URL: https://getnearry.com · Marketing URL (optional): https://getnearry.com
 - Copyright: `2026 <owner name>`
-- Description, keywords and promo text: adapt `docs/play-store-listing.md`
+- Description, keywords and promo text: use `docs/app-store-listing.md`
   (keywords ≤ 100 characters, e.g. `plans,meetup,nearby,friends,sports,events,offers,local,activities,games`).
 - After merging this branch, re-export the website legal pages
   (`npm run legal:export`) so getnearry.com/privacy.html shows the current policy with the Sign in with Apple section.
 
 ## 7. App Privacy ("nutrition label")
 
-The first iOS release disables ad requests and the ads consent interface. Verify
+The first iOS release excludes Google Mobile Ads from native autolinking and uses
+Android-only ad components/SDK code. Verify
 on the signed build that ads do not initialize and the installed SDKs match this
 disclosure. Revisit the privacy answers and tracking permissions before enabling
 ads on iOS.

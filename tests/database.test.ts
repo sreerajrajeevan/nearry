@@ -8736,3 +8736,25 @@ test("hosts can decline with an optional reason and only the requester is notifi
     "declined",
   );
 });
+
+test("ticket text filter rejects prohibited listing text and request notes", async () => {
+  const listing = await ticketListing();
+  const refused = /Please remove offensive words/;
+  await assert.rejects(
+    db.query("update ticket_listings set title='child porn' where id=$1", [
+      listing,
+    ]),
+    refused,
+  );
+  await assert.rejects(
+    db.query("update ticket_listings set note='child porn' where id=$1", [
+      listing,
+    ]),
+    refused,
+  );
+  // BEFORE triggers check the note even when unrelated required fields are absent.
+  await assert.rejects(
+    db.query("insert into ticket_requests(note) values ('child porn')"),
+    refused,
+  );
+});

@@ -4,6 +4,7 @@ import {
   isBelowMinimum,
   nudgeDue,
   parseVersionCode,
+  updateStoreUrl,
 } from "../src/utils/appUpdate";
 
 test("version codes parse strictly", () => {
@@ -31,4 +32,30 @@ test("the store prompt shows at most every 3 days", () => {
   assert.equal(nudgeDue("not a date", now), true);
   assert.equal(nudgeDue("2026-12-11T10:00:00Z", now), false);
   assert.equal(nudgeDue("2026-12-10T10:00:00Z", now), true);
+});
+
+test("iPhone updates need a real Apple destination; Android keeps its Play destination", () => {
+  assert.match(updateStoreUrl("android")!, /^https:\/\/play.google.com\//);
+  assert.equal(updateStoreUrl("ios"), null);
+  assert.equal(
+    updateStoreUrl("web", "https://apps.apple.com/app/id1234567890"),
+    null,
+  );
+  assert.equal(
+    updateStoreUrl(
+      "ios",
+      "https://apps.apple.com/us/app/nearry/id1234567890?tracking=1#x",
+    ),
+    "https://apps.apple.com/us/app/nearry/id1234567890",
+  );
+  for (const url of [
+    "https://apps.apple.com/app/idREPLACE_ME",
+    "http://apps.apple.com/app/id1234567890",
+    "https://apps.apple.com.evil.test/app/id1234567890",
+    "https://evil.test/app/id1234567890",
+    "https://user:secret@apps.apple.com/app/id1234567890",
+    "https://apps.apple.com/app/id0",
+    "nearry://update",
+  ])
+    assert.equal(updateStoreUrl("ios", url), null);
 });

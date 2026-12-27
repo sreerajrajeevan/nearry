@@ -7,6 +7,7 @@ import {
   nudgeDue,
   parseVersionCode,
   PLAY_STORE_URL,
+  updateStoreUrl,
 } from "../utils/appUpdate";
 
 const LAST_NUDGE = "nearry.update.lastNudge";
@@ -35,7 +36,11 @@ export type RequiredUpdate = { required: boolean; message: string };
  */
 export async function checkRequiredUpdate(): Promise<RequiredUpdate> {
   const none = { required: false, message: "" };
-  if (!native()) return none;
+  if (
+    !native() ||
+    !updateStoreUrl(Platform.OS, process.env.EXPO_PUBLIC_IOS_APP_STORE_URL)
+  )
+    return none;
   const db = getSupabase();
   if (!db) return none;
   try {
@@ -89,9 +94,10 @@ export async function openRequiredUpdate(): Promise<void> {
     await Linking.openURL(PLAY_STORE_URL);
     return;
   }
-  try {
-    if (await inAppUpdates()?.startUpdate()) return;
-  } catch {
-    // Nothing to open yet.
-  }
+  const url = updateStoreUrl(
+    Platform.OS,
+    process.env.EXPO_PUBLIC_IOS_APP_STORE_URL,
+  );
+  if (!url) throw new Error("The App Store update link is not available yet.");
+  await Linking.openURL(url);
 }

@@ -4,6 +4,7 @@ Status: **not ready to submit for review yet**. The unsigned simulator builds on
 
 ## Fixed in this branch
 
+- Launcher icon generation now emits a 1024×1024 RGB PNG with no alpha channel; Android adaptive icon transparency is retained.
 - iOS production preflight no longer incorrectly requires Android's Firebase file. Android still fails without a valid Firebase file, and unknown platform names fail closed.
 - Added the `app-store` EAS profile: production backend/settings, public-release checks, Xcode 26.2 and automatic build-number increments inherited from production. An unsigned `app-store-simulator` profile uses the same production checks and pinned image without needing membership. Android profiles are unchanged.
 - Corrected privacy text to disclose private business contact phone numbers.
@@ -14,9 +15,10 @@ Status: **not ready to submit for review yet**. The unsigned simulator builds on
 ## Evidence already available
 
 - Two EAS simulator builds finished on 19 December: `1387a617-0a3b-4a56-9d37-7920e694293b` and `c91f30a5-959c-49cd-b074-98e3842dafe0`. These predate the latest main.
-- Latest main: TypeScript passed; 595 tests passed, 12 PostGIS-dependent tests skipped. No failures. This branch: TypeScript passed; 596 tests passed, 12 skipped, no failures. These automated checks do not exercise real Apple services or physical cameras.
+- Latest main: TypeScript passed; 595 tests passed, 12 PostGIS-dependent tests skipped. No failures. This branch: TypeScript passed; 601 tests passed, 12 skipped, no failures. These automated checks do not exercise real Apple services or physical cameras.
 - Production EAS has backend URL/public key, Expo project ID, operator/support contact and Sentry DSN configured. No key values belong in this report.
 - Live Supabase `/auth/v1/settings` on 27 December: Google and email enabled; **Apple disabled**. An Apple button in the binary will not make sign-in work until this is configured.
+- [Store listing copy and review instructions](app-store-listing.md) are prepared for entry after activation.
 - Source review: native Apple sign-in with nonce, in-app account deletion, report/block controls, text moderation and permission purpose strings are implemented. iOS ad requests are disabled in both settings and SDK initialization paths. This is implementation evidence, not a signed-device test result.
 - App Store Connect terms were accepted with owner approval; the developer portal still shows Pending / Purchase your membership. Apple says processing may take up to 48 hours after purchase. Do not pay twice if already paid.
 
@@ -31,6 +33,8 @@ Status: **not ready to submit for review yet**. The unsigned simulator builds on
 7. Re-export and publish the updated public privacy page. Verify the existing website, deletion page and support address are reachable without login. Once Apple assigns the numeric app ID, add the App Store destination to the shared-plan landing page; do not ship a made-up store URL.
 8. Final review: remove development/demo content and unfinished features from the review path, check the backend deletion/retention workers, verify the moderation queue and support mailbox are monitored, then submit the tested build. Public release follows Apple's approval.
 
+- Icon source asset checked: 1024×1024, no alpha channel after regenerating.
+
 ## References checked
 
 - [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/): completeness, UGC moderation, login services, privacy and deletion.
@@ -38,3 +42,16 @@ Status: **not ready to submit for review yet**. The unsigned simulator builds on
 - [App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/): includes non-SMS private messages and partner data collection.
 - [SDK requirement effective April 2026](https://developer.apple.com/news/?id=ueeok6yw): iOS 26 SDK or later.
 - [Expo build images](https://docs.expo.dev/build-reference/infrastructure/): pinned Xcode 26.2 image, rather than a moving latest alias.
+
+## Muse's additional findings checked
+
+| Finding | Current evidence and action |
+| --- | --- |
+| Missing legal contact | Not reproduced: both variables exist in the production EAS environment. The iOS public preflight passed with that environment. |
+| Missing public policy | Not reproduced: privacy, terms and deletion URLs at getnearry.com returned HTTP 200 without authentication on 27 December. Updated phone-number wording is prepared in this PR; re-export and publish before submission. |
+| Reviewer experience | Real concern. Both restricted roles, manual area selection and a future booking must be checked with controlled review accounts on the signed build. Never create fake public engagement to fill a feed. |
+| No age gate | Incorrect for current source: BirthdayField and ageFromBirthday enforce ages 18–100 in onboarding; profile completion is required before creating/joining plans. It is self-declared age, not independently verified age. Adults-only positioning is not a guarantee that no minor can misrepresent their age. |
+| Bundled iOS AdMob | Addressed: iOS autolinking now excludes Google Mobile Ads; ad components/SDK modules are Android-specific so Metro does not import them on iOS. Resolver output confirms AdMob absent on iOS and present on Android. Sentry remains and must be disclosed. Inspect the final native artifact too. |
+| iPhone required update dead end | Fixed: no mandatory iPhone gate until EXPO_PUBLIC_IOS_APP_STORE_URL is a valid apps.apple.com app URL. After Apple assigns the ID, configure it and rebuild. Then Update now opens that URL; failures show a retryable error instead of an unhandled rejection. Android retains its Play flow. The unused native iOS in-app-update module is excluded. |
+| Backend moderation / Apple revocation | Apple revocation endpoint deployed, 401 without authentication; Apple keys and real revocation pending. Live text-filter function and 65 terms are present, and all eight original triggers are enabled. The read-only check found missing ticket filters; migration 00090 repaired both and a follow-up read confirmed they are enabled. A prohibited/benign phrase check returned true/false as expected. |
+| Production demo/sample paths | iOS release welcome screen no longer exposes the sample preview. Android preview is unchanged and explicitly labelled Demo / Nothing is saved. Live services do not fall back to demo data on failures. Public sample/test content still needs a final account/content audit before review. |

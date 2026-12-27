@@ -173,3 +173,5 @@ as PostgREST's `db_pre_request` on the `authenticator` role and refuses writes
 to `spatial_ref_sys`, `geometry_columns` and `geography_columns` through the
 API. If PostgREST ever reports that function missing, every API call fails:
 restore it, or run `alter role authenticator reset pgrst.db_pre_request; notify pgrst, 'reload config';`.
+
+- **00090_ticket_text_filter_repair.sql** — reattaches objectionable-text checks to ticket listings and request notes for older deployments where ticket tables predated the text filter. Requires 00072; does not rewrite existing records.
