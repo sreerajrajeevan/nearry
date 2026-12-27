@@ -2,7 +2,7 @@ export type LegalPage = "privacy" | "terms" | "child-safety";
 export const POLICY_VERSION = "2026-10-19";
 export function legalUpdated(page: LegalPage): string {
   if (page === "terms") return "19 October 2026";
-  return page === "privacy" ? "16 December 2026" : "24 November 2026";
+  return page === "privacy" ? "27 December 2026" : "24 November 2026";
 }
 export function legalTitle(page: LegalPage): string {
   return page === "privacy"
@@ -90,7 +90,7 @@ export function legalSections(
     },
     {
       title: "Account and activity data",
-      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google sign-in provides identity information through Supabase Auth. We do not ask for a phone number or store a Google password. Posts, uploads, requests, bookings, chat messages (including voice messages you record and photos you send in spare-tickets chats), reports, blocks and notification read states are stored to operate those features. The microphone is used only while you record a voice message.",
+      body: "We store your email and sign-in identifiers, name, account type and the profile details you choose to provide, such as your photo, bio, interests, gender, self-declared age or business information. Age is private and is required with gender before creating or joining a plan. Google sign-in provides identity information through Supabase Auth. Personal sign-in does not ask for a phone number. Businesses submit a contact phone number privately with their location and verification proof for review. We do not store a Google password. Posts, uploads, requests, bookings, chat messages (including voice messages you record and photos you send in spare-tickets chats), reports, blocks and notification read states are stored to operate those features. The microphone is used only while you record a voice message.",
     },
     {
       title: "Location and permissions",

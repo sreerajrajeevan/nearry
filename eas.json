@@ -47,6 +47,22 @@
       "env": {
         "EXPO_PUBLIC_SHARE_URL": "https://getnearry.com/open.html"
       }
+    },
+    "app-store": {
+      "extends": "production",
+      "ios": {
+        "image": "macos-sequoia-15.6-xcode-26.2"
+      },
+      "env": {
+        "NEARRY_PUBLIC_RELEASE": "true"
+      }
+    },
+    "app-store-simulator": {
+      "extends": "app-store",
+      "autoIncrement": false,
+      "ios": {
+        "simulator": true
+      }
     }
   }
 }

@@ -103,12 +103,21 @@ export function checkRelease(env = process.env) {
   try {
     firebase = JSON.parse(readFileSync(env.GOOGLE_SERVICES_JSON, "utf8"));
   } catch {}
-  problems.push(...firebaseProblems(firebase));
+  problems.push(
+    ...platformProblems(env.EAS_BUILD_PLATFORM || "android", firebase),
+  );
   if (problems.length)
     throw new Error(`Release setup incomplete:\n- ${problems.join("\n- ")}`);
   console.log(
     "Release public configuration and generated assets are present. Signing, live backend and device checks remain separate.",
   );
+}
+
+/** APNs handles iOS push; the Firebase file is Android-only. Fail closed on typos. */
+export function platformProblems(platform, firebase) {
+  if (platform === "ios") return [];
+  if (platform === "android") return firebaseProblems(firebase);
+  return ["EAS_BUILD_PLATFORM must be android or ios for a store build."];
 }
 
 export function firebaseProblems(config) {

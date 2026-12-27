@@ -1,8 +1,6 @@
 # App Store release checklist
 
-The `release/app-store` branch contains the iOS release changes. Verify the
-unsigned simulator build before enrollment, then verify Apple services on a
-signed TestFlight build.
+The iOS implementation is on `main`. See [the current readiness audit](app-store-readiness-2026-12-27.md) for verified checks and remaining blockers. A simulator pass is not proof that Apple sign-in, push or deletion works on a signed device build.
 
 ## What the app already handles
 
@@ -24,7 +22,7 @@ Generate the app icons, then build the unsigned app for the simulator.
 
 ```sh
 npm run assets
-eas build -p ios --profile ios-simulator
+eas build -p ios --profile app-store-simulator
 ```
 
 Use the build ID shown by EAS to install that artifact on a Mac with Xcode and
@@ -34,9 +32,10 @@ an iPhone Simulator runtime.
 eas build:run -p ios --id <simulator-build-id>
 ```
 
-The profile uses the EAS preview environment. With no backend settings it opens
-in demo mode, which is enough to check launch and navigation. Use TestFlight
-for real sign-in, Apple token revocation, push notifications and release signing.
+The `app-store-simulator` profile uses production public settings and the same
+release preflight as the store build, but does not need signing. The older
+`ios-simulator` profile remains available for preview/demo navigation. Neither
+proves that Apple sign-in, token revocation or push works: verify those in TestFlight.
 
 ## 1. Apple Developer account
 
@@ -61,7 +60,10 @@ Supabase → Authentication → Sign In / Providers → **Apple** → enable.
 3. Deploy: `supabase functions deploy revoke-apple` (JWT verification stays on).
 
 Without these three secrets deletion still works but Apple access is not
-revoked — finish this before submitting.
+revoked — finish this before submitting. Confirm that the function is deployed
+and that the live `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` are
+present. A successful HTTP call returning `skipped` is not a successful Apple
+revocation; verify `result: revoked` with a controlled Apple test account.
 
 ## 4. EAS build settings
 
@@ -72,12 +74,15 @@ expo.dev → project → Environment variables (production), set:
 `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_LEGAL_OWNER`,
 `EXPO_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_ENVIRONMENT`,
 `EXPO_PUBLIC_EAS_PROJECT_ID` and (secret) `SENTRY_AUTH_TOKEN`.
-`eas.json` already sets email sign-in, reviewer login and the share URL.
+`eas.json` already sets email sign-in, reviewer login and the share URL. The
+`app-store` profile inherits those production settings, enables the public-release
+preflight and pins Xcode 26.2. iOS does not require `GOOGLE_SERVICES_JSON`; that
+file configures Android Firebase only. APNs credentials must be configured separately.
 
 Then:
 
 ```sh
-eas build -p ios --profile production   # EAS creates certificates and the push key
+eas build -p ios --profile app-store    # EAS creates certificates and the push key
 eas submit -p ios --id <signed-production-build-id>
 ```
 
@@ -121,8 +126,10 @@ Data linked to the user, used for App Functionality unless noted:
 | Apple data type | Why |
 | --- | --- |
 | Contact info → Name, Email address | Account, display name |
-| User content → Photos, Other user content, Customer support | Posts, offers, profile, reports |
-| User content → Emails or text messages? **No** — use "Other user content" for in-app chat |
+| Contact info → Phone number | Private business-verification contact |
+| User content → Photos or Videos, Other user content, Customer support | Uploaded photos, profiles, plans, offers, reports and verification proof |
+| User content → Emails or Text Messages | In-app chat content, sender and recipients (also applies to non-SMS chat) |
+| User content → Audio Data | Recorded voice messages sent in chats |
 | Location → Precise location, Coarse location | Optional nearby results and chosen area |
 | Identifiers → User ID | Account |
 | Identifiers → Device ID | Push notification token (not for ads) |
@@ -131,7 +138,10 @@ Data linked to the user, used for App Functionality unless noted:
 | Other data → Other data types | Gender, self-declared age, business details, verification selfie/proof (also App Functionality + fraud prevention) |
 | Diagnostics → Crash data, Performance data | Sentry, **not linked** to the user |
 
-Keep this table in step with `docs/play-data-safety.md`.
+Apple explicitly includes non-SMS private messages under Emails or Text Messages:
+[App Privacy Details](https://developer.apple.com/app-store/app-privacy-details/).
+Do not answer based only on this table: verify the final signed build, backend and
+third-party SDK behavior. Keep this table in step with `docs/play-data-safety.md`.
 
 ## 8. Age rating
 
