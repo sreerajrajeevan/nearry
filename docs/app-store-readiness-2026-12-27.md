@@ -1,6 +1,6 @@
 # Nearry App Store readiness — 27 December 2026
 
-Status: **not ready to submit for review yet**. The unsigned simulator builds on 19 December passed, but Apple membership is pending and no signed iOS production build exists. The latest main is `7b85449` (PR #148). This audit does not guarantee App Review approval.
+Status, updated 28 December: **not ready to submit for review yet**. Apple membership is active, the App Store record and distribution credentials are configured, and signed build preparation has started. The native crash has been repaired, but the stronger simulator check must also prove that startup leaves the splash screen. No App Store upload or review submission has been completed. This audit does not guarantee App Review approval.
 
 ## Fixed in this branch
 
@@ -20,11 +20,11 @@ Status: **not ready to submit for review yet**. The unsigned simulator builds on
 - Live Supabase `/auth/v1/settings` on 27 December: Google and email enabled; **Apple disabled**. An Apple button in the binary will not make sign-in work until this is configured.
 - [Store listing copy and review instructions](app-store-listing.md) are prepared for entry after activation.
 - Source review: native Apple sign-in with nonce, in-app account deletion, report/block controls, text moderation and permission purpose strings are implemented. iOS ad requests are disabled in both settings and SDK initialization paths. This is implementation evidence, not a signed-device test result.
-- App Store Connect terms were accepted with owner approval; the developer portal still shows Pending / Purchase your membership. Apple says processing may take up to 48 hours after purchase. Do not pay twice if already paid.
+- Apple membership and App Store Connect API access are active for Sreeraj K, team SZZD8M3846. Nearry App Store record 6853052987 exists, version 0.1.0. Distribution signing credentials are stored in Expo; the upload API key remains in private local storage. Store copy, Social Networking/Lifestyle categories, privacy/deletion URLs and the adult-only 18+ override are saved. Regional equivalent ratings vary; older OS versions show 17+.
 
 ## Remaining before submission
 
-1. Membership activation. Then register `com.nearry.app`, enable Sign in with Apple and push, create distribution/profile/APNs credentials, and create the Nearry App Store Connect record.
+1. Registration, Sign in with Apple/push capabilities, distribution certificate/profile and the App Store record are complete. Separate APNs and Apple revocation service keys still require configuration.
 2. Enable Supabase Apple provider with client ID `com.nearry.app`. Configure the Apple revocation key on the server and deploy `revoke-apple`. Never embed a `.p8`, API key or signing secret in the app or repository.
 3. Build using `eas build -p ios --profile app-store`; upload to TestFlight. Inspect the signed artifact's SDK version, entitlements, privacy manifest and production backend. The simulator build is not eligible for App Store upload.
 4. On a real iPhone: Apple Hide My Email, repeat sign-in, Google, email delivery to an independent address, permission denial, posting/uploading, join approval/rejection, group chat/voice, business booking/pass/scanner, report/block and Apple account deletion including actual token revocation. Include a small-screen iPhone and poor/offline network. Record any failures before review.
@@ -63,3 +63,11 @@ The full PR code at `ecb52dddd81edbe1af24a983a2ba1d7a4cfe810d` passed the EAS iP
 ## Simulator launch crash — 28 December follow-up
 
 The separate GitHub launch test exposed a real crash after successful compilation: the generated RCTThirdPartyComponentsProvider still registered AdMob views after their native library had been excluded. Adding explicit iOS null platforms in react-native.config.js keeps React Native codegen and Expo autolinking consistent. A regression generates the actual provider and checks that ad views are absent while required components remain. The native launch check is retained and also recognizes uncaught native exceptions. A fresh launch-check result is required before upload.
+
+## Startup smoke-test follow-up
+
+The native crash fix passed compilation and kept the process alive in run 52268688964. Visual inspection still showed the native splash screen, and logs exposed missing Keychain entitlements in the unsigned simulator app. The simulator workflow now asks Xcode for a local ad-hoc signature with the application identity needed by Keychain, waits up to 60 seconds, and requires the app to report that the launch overlay has finished. A first-boot SpringBoard launch rejection receives one retry and system logs; crashes are never retried or ignored. A living process alone is no longer sufficient for a pass. No production secure-storage fallback or security bypass was added.
+
+## Store preparation on 28 December
+
+The 18-type App Privacy declaration was completed and published with owner approval, including public business address and booking history, account-linked feature data, and unlinked crash/performance diagnostics. The listing is not submitted. Signed iOS build 726431b5-b847-4361-917b-8a04be00d778 (0.1.0 build 2, commit d5a9f6a) completed. Archive inspection confirms iOS 26.2 SDK, production APNs and Sign in with Apple entitlements, correct bundle/team, no debugging entitlement, and no AdMob native framework. Upload remains held for successful launch verification and Apple service configuration.

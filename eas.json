@@ -3,6 +3,14 @@
     "version": ">= 16.0.0",
     "appVersionSource": "remote"
   },
+  "submit": {
+    "app-store": {
+      "ios": {
+        "ascAppId": "6853052987",
+        "appleTeamId": "SZZD8M3846"
+      }
+    }
+  },
   "build": {
     "preview": {
       "distribution": "internal",

@@ -82,12 +82,16 @@ file configures Android Firebase only. APNs credentials must be configured separ
 Then:
 
 ```sh
-eas build -p ios --profile app-store    # EAS creates certificates and the push key
-eas submit -p ios --id <signed-production-build-id>
+eas build -p ios --profile app-store
+eas submit -p ios --profile app-store --id <signed-production-build-id>
 ```
 
-Let EAS create the distribution certificate, provisioning profile and the push
-notification key when it asks.
+Nearry's App Store Connect record is `6853052987`, bundle `com.nearry.app`,
+Apple team `SZZD8M3846`. Distribution certificate and provisioning credentials
+were configured in Expo on 28 December 2026. Keep upload API credentials outside
+the repository; provide them privately when submitting. The submit profile
+contains public destination IDs only. An APNs key is separate from the App Store
+Connect upload key and the Sign in with Apple revocation key.
 
 ## 5. Test on a real iPhone (TestFlight) before submitting
 
@@ -128,6 +132,7 @@ Data linked to the user, used for App Functionality unless noted:
 | --- | --- |
 | Contact info → Name, Email address | Account, display name |
 | Contact info → Phone number | Private business-verification contact |
+| Contact info → Physical address | Public business venue address submitted for verification |
 | User content → Photos or Videos, Other user content, Customer support | Uploaded photos, profiles, plans, offers, reports and verification proof |
 | User content → Emails or Text Messages | In-app chat content, sender and recipients (also applies to non-SMS chat) |
 | User content → Audio Data | Recorded voice messages sent in chats |
@@ -135,6 +140,7 @@ Data linked to the user, used for App Functionality unless noted:
 | Identifiers → User ID | Account |
 | Identifiers → Device ID | Push notification token (not for ads) |
 | Usage data → Product interaction | Join requests, bookings, read states |
+| Purchases → Purchase history | Claimed offers and business booking records; no payment-card data |
 | Sensitive info → none (gender and age are "Other data types") |
 | Other data → Other data types | Gender, self-declared age, business details, verification selfie/proof (also App Functionality + fraud prevention) |
 | Diagnostics → Crash data, Performance data | Sentry, **not linked** to the user |

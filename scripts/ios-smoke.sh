@@ -25,17 +25,9 @@ echo "Simulator: $(xcrun simctl list devices | grep "$udid" | head -1)"
 xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
 
-# The unsigned simulator build still needs an application identity for Keychain.
-# This local signature uses no Apple certificate and is never uploaded.
-cat > "$out/simulator-entitlements.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>application-identifier</key><string>SIMULATOR.com.nearry.app</string>
-  <key>keychain-access-groups</key><array><string>SIMULATOR.com.nearry.app</string></array>
-</dict></plist>
-PLIST
-codesign --force --sign - --entitlements "$out/simulator-entitlements.plist" "$app"
+# Xcode signs this simulator-only app locally (identity "-") and supplies its
+# application identity for Keychain. No Apple certificate or private key is used.
+codesign -d --entitlements :- "$app" > "$out/simulator-entitlements.plist" 2>/dev/null
 xcrun simctl install "$udid" "$app"
 # Everything the app prints, to catch fatal JavaScript errors.
 xcrun simctl spawn "$udid" log stream --level info \
@@ -43,7 +35,19 @@ xcrun simctl spawn "$udid" log stream --level info \
 logger=$!
 
 start=$(date +%s)
-xcrun simctl launch "$udid" "$bundle"
+if ! xcrun simctl launch "$udid" "$bundle"; then
+  # SpringBoard can still be completing its first boot after bootstatus returns.
+  # Retry only a failed launch request, never a crashed/running app.
+  sleep 15
+  if ! xcrun simctl launch "$udid" "$bundle"; then
+    xcrun simctl spawn "$udid" log show --last 5m --style compact \
+      --predicate 'process == "SpringBoard" OR process == "amfid" OR process == "runningboardd"' \
+      > "$out/launch-system.log" 2>&1 || true
+    kill "$logger" 2>/dev/null || true
+    xcrun simctl shutdown "$udid" || true
+    exit 1
+  fi
+fi
 for t in 5 15 30 60; do
   sleep $(( t - ($(date +%s) - start) > 0 ? t - ($(date +%s) - start) : 0 ))
   xcrun simctl io "$udid" screenshot "$out/after-${t}s.png" >/dev/null

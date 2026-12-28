@@ -5,7 +5,7 @@ Use only after the signed build and review accounts have been tested. This file 
 ## Store fields
 
 - Name: Nearry
-- Subtitle: Find your next local plan
+- Subtitle: Local plans. Meet nearby.
 - Primary category: Social Networking
 - Secondary category: Lifestyle
 - Primary language: English (U.S.)
