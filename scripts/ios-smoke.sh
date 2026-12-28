@@ -25,6 +25,17 @@ echo "Simulator: $(xcrun simctl list devices | grep "$udid" | head -1)"
 xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
 
+# The unsigned simulator build still needs an application identity for Keychain.
+# This local signature uses no Apple certificate and is never uploaded.
+cat > "$out/simulator-entitlements.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>application-identifier</key><string>SIMULATOR.com.nearry.app</string>
+  <key>keychain-access-groups</key><array><string>SIMULATOR.com.nearry.app</string></array>
+</dict></plist>
+PLIST
+codesign --force --sign - --entitlements "$out/simulator-entitlements.plist" "$app"
 xcrun simctl install "$udid" "$app"
 # Everything the app prints, to catch fatal JavaScript errors.
 xcrun simctl spawn "$udid" log stream --level info \
@@ -33,7 +44,7 @@ logger=$!
 
 start=$(date +%s)
 xcrun simctl launch "$udid" "$bundle"
-for t in 5 15 30; do
+for t in 5 15 30 60; do
   sleep $(( t - ($(date +%s) - start) > 0 ? t - ($(date +%s) - start) : 0 ))
   xcrun simctl io "$udid" screenshot "$out/after-${t}s.png" >/dev/null
 done
@@ -46,6 +57,14 @@ if ! xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bund
 fi
 if grep -m 20 -E "RCTFatal|Unhandled JS Exception|Invariant Violation|TypeError:|ReferenceError:|Terminating app due to uncaught exception" "$out/app.log"; then
   echo "::error::Fatal JavaScript error in the iPhone app log (see app.log)."
+  failed=1
+fi
+if ! grep -Fq '[Nearry startup] Ready' "$out/app.log"; then
+  echo "::error::Nearry did not leave the splash screen within 60 s (see screenshots and app.log)."
+  failed=1
+fi
+if grep -m 5 -E 'ERR_KEY_CHAIN|A required entitlement isn.t present' "$out/app.log"; then
+  echo "::error::Simulator Keychain access failed."
   failed=1
 fi
 reports=$(ls ~/Library/Logs/DiagnosticReports/Nearry* 2>/dev/null || true)
