@@ -8758,3 +8758,19 @@ test("ticket text filter rejects prohibited listing text and request notes", asy
     refused,
   );
 });
+
+test("the Chats badge counts unread chats, not unread messages", async () => {
+  const f = await chatFixture();
+  const count = async () =>
+    Number(
+      (
+        await asUser(f.member, (tx) =>
+          tx.query("select unread_counts() counts"),
+        )
+      ).rows[0].counts.messages,
+    );
+  const before = await count();
+  for (const body of ["One", "Two", "Three"]) await f.send(f.owner, body);
+  assert.equal(await count(), before + 1);
+  assert.equal(Number((await f.inbox(f.member)).unread_count), 3);
+});

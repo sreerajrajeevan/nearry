@@ -79,7 +79,7 @@ export function BrandHeader({
           accessibilityRole="button"
           accessibilityLabel={
             unread > 0
-              ? `Messages, ${unread} unread message${unread === 1 ? "" : "s"}`
+              ? `Messages, ${unread} unread chat${unread === 1 ? "" : "s"}`
               : "Messages"
           }
           accessibilityHint="Open your conversations"

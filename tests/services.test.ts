@@ -234,7 +234,7 @@ test("demo inbox snapshots refresh after reads, and sending is refused", async (
     const read = await chat.listConversations();
     assert.equal(read[0].unreadCount, 0);
     assert.equal(before[0].unreadCount, 2);
-    assert.equal((await getUnreadCounts()).messages, unreadBefore.messages - 2);
+    assert.equal((await getUnreadCounts()).messages, unreadBefore.messages - 1);
     await assert.rejects(
       chat.sendMessage(conversation.id, "demo-user", "See you at six!"),
       /can't send messages/,
