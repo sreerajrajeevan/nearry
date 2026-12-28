@@ -13,6 +13,10 @@ appId: com.nearry.app
     timeout: 20000
 - takeScreenshot: apple-listing-screenshots/04-welcome
 - tapOn: "Already have an account.*"
+- scrollUntilVisible:
+    element: Personal
+    direction: DOWN
+    timeout: 20000
 - tapOn:
     text: Personal
     index: 0

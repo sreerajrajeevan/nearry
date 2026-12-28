@@ -4,7 +4,7 @@ on:
     branches: [release/apple-listing-screenshots]
 concurrency:
   group: apple-listing-screenshots
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   ios-simulator:
     # Mac machines are free only for public repositories; skip when private.

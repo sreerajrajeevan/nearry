@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${MAESTRO_REVIEW_PASSWORD:?Temporary restricted review login is required}"
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=600000
 mkdir -p apple-listing-screenshots
 # Use a genuine medium Dynamic Island device; do not stretch another screen.
 udid=$(xcrun simctl list devices available -j | python3 -c '
