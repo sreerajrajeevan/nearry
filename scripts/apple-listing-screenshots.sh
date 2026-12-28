@@ -21,9 +21,20 @@ xcrun simctl install "$udid" "$1"
 xcrun simctl launch "$udid" com.nearry.app || { sleep 15; xcrun simctl launch "$udid" com.nearry.app; }
 sleep 30
 xcrun simctl io "$udid" screenshot apple-listing-screenshots/00-startup.png
+collect_screenshots() {
+  python3 - <<'PYSHOTS'
+from pathlib import Path
+import shutil
+allowed={'01-discover.png','02-plan.png','03-create.png','04-welcome.png'}
+for p in Path('/tmp/nearry-maestro-output').rglob('*.png'):
+    if p.name in allowed and 'takeScreenshot' in p.parts:
+        shutil.copy2(p,Path('apple-listing-screenshots')/p.name)
+PYSHOTS
+}
 # Capture command output privately because UI test logs can echo inputText.
 # Upload only deliberate screenshots captured outside the password screen.
-if ! "$HOME/.maestro/bin/maestro" --device "$udid" test scripts/apple-listing-flow.yaml > /tmp/nearry-maestro-private.log 2>&1; then
+if ! "$HOME/.maestro/bin/maestro" --device "$udid" test --test-output-dir /tmp/nearry-maestro-output scripts/apple-listing-flow.yaml > /tmp/nearry-maestro-private.log 2>&1; then
+  collect_screenshots
   python3 - <<'PYLOG'
 import os,re
 from pathlib import Path
@@ -37,12 +48,13 @@ PYLOG
   echo '::error::Screenshot flow failed; see sanitized diagnostics.' 
   exit 1
 fi
+collect_screenshots
 python3 - <<'PY'
-from PIL import Image
+import struct
 from pathlib import Path
 for p in Path('apple-listing-screenshots').glob('*.png'):
-    im=Image.open(p)
-    if im.size not in [(1206,2622),(1179,2556)]:
-        raise SystemExit(f'Unexpected screenshot dimensions: {im.size}')
-    print(p.name, im.size)
+    size=struct.unpack('>II',p.read_bytes()[16:24])
+    if size not in [(1206,2622),(1179,2556)]:
+        raise SystemExit(f'Unexpected screenshot dimensions: {size}')
+    print(p.name,size)
 PY
