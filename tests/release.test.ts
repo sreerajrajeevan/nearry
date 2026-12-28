@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import {
   releaseProblems,
   firebaseProblems,
+  platformProblems,
 } from "../scripts/check-release.mjs";
 const require = createRequire(import.meta.url);
 const {
@@ -156,4 +157,15 @@ test("Play release workflow can set the Android version code", () => {
   assert.equal(withCode("42").package, "com.nearry.app");
   for (const bad of ["0", "-3", "4.5", "abc"])
     assert.throws(() => withCode(bad), /ANDROID_VERSION_CODE/);
+});
+
+test("iOS store preflight does not require Android Firebase credentials; Android still does", () => {
+  assert.deepEqual(platformProblems("ios", undefined), []);
+  assert.deepEqual(platformProblems("ios", { client: [] }), []);
+  assert.equal(platformProblems("android", undefined).length, 1);
+  for (const platform of ["IOS", "andriod", "", undefined])
+    assert.match(
+      platformProblems(platform, undefined).join(),
+      /EAS_BUILD_PLATFORM/,
+    );
 });

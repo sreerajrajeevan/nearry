@@ -48,30 +48,42 @@ test("changing the photo deletes the old upload, even one still in flight", asyn
   assert.equal(q.status("slow"), undefined);
 });
 
-test("uploads retry on their own; a photo that never uploads settles as null", async () => {
-  let calls = 0;
-  const q = createUploadQueue(
-    async (uri) => {
-      calls++;
-      if (uri === "flaky" && calls < 3) throw new Error("network");
-      if (uri === "broken") throw new Error("network");
-      return `url:${uri}`;
-    },
-    async () => {},
-    { retries: 2, retryDelayMs: 0 },
-  );
-  q.start("flaky");
-  assert.equal((await q.settle(["flaky"])).get("flaky"), "url:flaky");
-  calls = 0;
-  q.start("broken");
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(q.status("broken"), "failed");
-  assert.equal(calls, 3);
-  // Publishing gives a failed photo one more full round of tries.
-  const result = await q.settle(["broken"]);
-  assert.equal(result.get("broken"), null);
-  assert.equal(calls, 6);
-});
+test(
+  "uploads retry on their own; a photo that never uploads settles as null",
+  { timeout: 5000 },
+  async () => {
+    let calls = 0;
+    const q = createUploadQueue(
+      async (uri) => {
+        calls++;
+        if (uri === "flaky" && calls < 3) throw new Error("network");
+        if (uri === "broken") throw new Error("network");
+        return `url:${uri}`;
+      },
+      async () => {},
+      { retries: 2, retryDelayMs: 0 },
+    );
+    q.start("flaky");
+    assert.equal((await q.settle(["flaky"])).get("flaky"), "url:flaky");
+    calls = 0;
+    // Wait for the queue's event, not a wall-clock guess under a busy test runner.
+    await new Promise<void>((resolve) => {
+      const unsubscribe = q.subscribe(() => {
+        if (q.status("broken") === "failed") {
+          unsubscribe();
+          resolve();
+        }
+      });
+      q.start("broken");
+    });
+    assert.equal(q.status("broken"), "failed");
+    assert.equal(calls, 3);
+    // Publishing gives a failed photo one more full round of tries.
+    const result = await q.settle(["broken"]);
+    assert.equal(result.get("broken"), null);
+    assert.equal(calls, 6);
+  },
+);
 
 test("settling a photo that was never started starts it", async () => {
   const q = createUploadQueue(

@@ -16,7 +16,8 @@ jobs:
   ios-simulator:
     # Mac machines are free only for public repositories; skip when private.
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-15
+    # Avoid the currently capacity-constrained arm64 pool.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       CI: 1
@@ -38,7 +39,7 @@ jobs:
           path: |
             ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js') }}
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'app.json', 'app.config.js', 'react-native.config.js') }}
       - name: Install CocoaPods
         working-directory: ios
         run: pod install
@@ -57,7 +58,7 @@ jobs:
           done
           ls ios/*/PrivacyInfo.xcprivacy >/dev/null 2>&1 || { echo "::error::No PrivacyInfo.xcprivacy privacy manifest"; missing=1; }
           exit $missing
-      - name: Build for the iPhone Simulator (release, unsigned)
+      - name: Build for the iPhone Simulator (release, local signature)
         run: |
           set -o pipefail
           workspace=$(ls -d ios/*.xcworkspace | head -1)
@@ -65,7 +66,9 @@ jobs:
           xcodebuild -workspace "$workspace" -scheme "$scheme" \
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES \
+            DEVELOPMENT_TEAM=SZZD8M3846 \
             -quiet | tail -200
           echo "APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" >> "$GITHUB_ENV"
       - name: Open in the iPhone Simulator and look for crashes

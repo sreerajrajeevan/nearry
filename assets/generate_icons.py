@@ -78,7 +78,8 @@ def splash(mark_only: bool = False) -> Image.Image:
 
 
 if __name__ == '__main__':
-    tile(1024).save(ROOT/'icon.png')
+    # App Store icons must not carry an alpha channel, even if fully opaque.
+    tile(1024).convert('RGB').save(ROOT/'icon.png')
     tile(1024, True).save(ROOT/'adaptive-icon.png')
     tile(1024, True, True).save(ROOT/'adaptive-monochrome.png')
     splash().save(ROOT/'splash.png')

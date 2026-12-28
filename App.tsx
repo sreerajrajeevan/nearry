@@ -106,7 +106,10 @@ function AppShell({ resourcesReady }: { resourcesReady: boolean }) {
           <StartupSplash
             active={nativeHidden}
             ready={ready}
-            onFinish={() => setLaunchVisible(false)}
+            onFinish={() => {
+              setLaunchVisible(false);
+              console.info("[Nearry startup] Ready");
+            }}
             onRetry={() => void refreshProfile().catch(() => {})}
           />
         )}

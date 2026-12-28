@@ -21,6 +21,7 @@ const RECHECK_MS = 60 * 60_000;
 export function UpdateGate() {
   const [required, setRequired] = useState<{ message: string } | null>(null);
   const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState("");
   const lastCheck = useRef(0);
 
   useEffect(() => {
@@ -64,12 +65,24 @@ export function UpdateGate() {
           {required.message ||
             "This version is out of date. Update to keep using Nearry. It only takes a moment."}
         </Text>
+        {!!openError && (
+          <Text accessibilityRole="alert" style={styles.body}>
+            {openError}
+          </Text>
+        )}
         <Button
           title="Update now"
           loading={opening}
           onPress={() => {
             setOpening(true);
-            void openRequiredUpdate().finally(() => setOpening(false));
+            setOpenError("");
+            void openRequiredUpdate()
+              .catch(() =>
+                setOpenError(
+                  "Could not open the store. Check your connection and try again.",
+                ),
+              )
+              .finally(() => setOpening(false));
           }}
           style={styles.button}
         />

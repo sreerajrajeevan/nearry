@@ -59,10 +59,13 @@ test("public policy exports have working links, deletion instructions and child-
         readFileSync(join(dir, "delete-account.html"), "utf8"),
         /Without reinstalling/,
       );
+      const privacy = readFileSync(join(dir, "privacy.html"), "utf8");
+      assert.match(privacy, /email sign-in codes/);
       assert.match(
-        readFileSync(join(dir, "privacy.html"), "utf8"),
-        /email sign-in codes/,
+        privacy,
+        /Businesses submit a contact phone number privately/,
       );
+      assert.doesNotMatch(privacy, /We do not ask for a phone number/);
     },
   );
 });

@@ -1,5 +1,5 @@
 /**
- * Google Mobile Ads lives in adsSdk.native.ts; the web build and tests get
+ * Google Mobile Ads lives in adsSdk.android.ts; iOS, web and tests get
  * these no-ops.
  */
 export function adsReady(): Promise<boolean> {

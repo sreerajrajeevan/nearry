@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ScrollView,
+  Platform,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -29,6 +30,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "Welcome">;
 
 export function WelcomeScreen({ navigation }: Props) {
   const { enterDemoMode } = useAuth();
+  const previewAvailable = __DEV__ || Platform.OS !== "ios";
   const { width, height } = useWindowDimensions();
   const [panel, setPanel] = useState<"none" | "login" | "demo">("none");
   // The headline's longest line should fit on one line on narrow phones.
@@ -67,17 +69,19 @@ export function WelcomeScreen({ navigation }: Props) {
             <BrandMark size={34} color={AMBER_TEXT} dotColor="#FFFFFF" />
             <BrandWordmark width={98} color="#FFFFFF" />
           </View>
-          <MotionPressable
-            accessibilityRole="button"
-            accessibilityLabel="Preview"
-            accessibilityHint="Shows demo versions with sample data"
-            accessibilityState={{ expanded: panel === "demo" }}
-            onPress={() => toggle("demo")}
-            style={styles.preview}
-          >
-            <Icon name="play-circle" size={15} color="#FFFFFF" />
-            <Text style={styles.previewText}>Preview</Text>
-          </MotionPressable>
+          {previewAvailable && (
+            <MotionPressable
+              accessibilityRole="button"
+              accessibilityLabel="Preview"
+              accessibilityHint="Shows demo versions with sample data"
+              accessibilityState={{ expanded: panel === "demo" }}
+              onPress={() => toggle("demo")}
+              style={styles.preview}
+            >
+              <Icon name="play-circle" size={15} color="#FFFFFF" />
+              <Text style={styles.previewText}>Preview</Text>
+            </MotionPressable>
+          )}
         </View>
         <ScrollView
           bounces={false}
@@ -122,7 +126,7 @@ export function WelcomeScreen({ navigation }: Props) {
               onPress={() => start("business")}
             />
           </EnterView>
-          {panel === "demo" && (
+          {previewAvailable && panel === "demo" && (
             <EnterView style={styles.panel}>
               <Text style={styles.panelNote}>
                 Sample data, no account needed.

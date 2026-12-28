@@ -86,5 +86,15 @@
     "@expo/metro-config": {
       "postcss": "8.5.32"
     }
+  },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "react-native-google-mobile-ads",
+          "expo-in-app-updates"
+        ]
+      }
+    }
   }
 }
