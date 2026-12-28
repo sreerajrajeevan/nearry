@@ -1,0 +1,49 @@
+appId: com.nearry.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: "Already have an account.*"
+    timeout: 90000
+- takeScreenshot: apple-listing-screenshots/04-welcome
+- tapOn: "Already have an account.*"
+- tapOn:
+    text: Personal
+    index: 0
+- extendedWaitUntil:
+    visible: Email
+    timeout: 15000
+- tapOn: Email
+- inputText: nearry.play.personal@example.invalid
+- hideKeyboard
+- tapOn: Continue with email
+- extendedWaitUntil:
+    visible: Password
+    timeout: 15000
+- tapOn: Password
+- inputText: ${MAESTRO_REVIEW_PASSWORD}
+- hideKeyboard
+- tapOn: Sign in
+- extendedWaitUntil:
+    visible: Discover
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: apple-listing-screenshots/01-discover
+- runFlow:
+    when:
+      visible: ".*View plan"
+    commands:
+      - tapOn:
+          text: ".*View plan"
+          index: 0
+      - waitForAnimationToEnd:
+          timeout: 10000
+      - takeScreenshot: apple-listing-screenshots/02-plan
+      - tapOn: Back
+- tapOn: Create
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: apple-listing-screenshots/03-create
