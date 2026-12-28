@@ -42,7 +42,7 @@ if ! xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bund
   echo "::error::Nearry is no longer running 30 s after launch (crash on start)."
   failed=1
 fi
-if grep -E "RCTFatal|Unhandled JS Exception|Invariant Violation|TypeError:|ReferenceError:" "$out/app.log" | head -20; then
+if grep -m 20 -E "RCTFatal|Unhandled JS Exception|Invariant Violation|TypeError:|ReferenceError:|Terminating app due to uncaught exception" "$out/app.log"; then
   echo "::error::Fatal JavaScript error in the iPhone app log (see app.log)."
   failed=1
 fi

@@ -59,3 +59,7 @@ Status: **not ready to submit for review yet**. The unsigned simulator builds on
 ## Final unsigned build evidence
 
 The full PR code at `ecb52dddd81edbe1af24a983a2ba1d7a4cfe810d` passed the EAS iPhone simulator build `cce09b2c-aaa5-431b-a05f-7f99cb132c73` on 27 December. Build logs report no error-level events. This validates native compilation, not a physical-device login, push or deletion test.
+
+## Simulator launch crash — 28 December follow-up
+
+The separate GitHub launch test exposed a real crash after successful compilation: the generated RCTThirdPartyComponentsProvider still registered AdMob views after their native library had been excluded. Adding explicit iOS null platforms in react-native.config.js keeps React Native codegen and Expo autolinking consistent. A regression generates the actual provider and checks that ad views are absent while required components remain. The native launch check is retained and also recognizes uncaught native exceptions. A fresh launch-check result is required before upload.

@@ -38,7 +38,7 @@ jobs:
           path: |
             ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js') }}
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json', 'app.json', 'app.config.js', 'react-native.config.js') }}
       - name: Install CocoaPods
         working-directory: ios
         run: pod install
