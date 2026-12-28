@@ -17,10 +17,23 @@ xcrun simctl bootstatus "$udid" -b
 trap 'xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true' EXIT
 xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
 xcrun simctl install "$udid" "$1"
+xcrun simctl launch "$udid" com.nearry.app || { sleep 15; xcrun simctl launch "$udid" com.nearry.app; }
+sleep 30
+xcrun simctl io "$udid" screenshot apple-listing-screenshots/00-startup.png
 # Capture command output privately because UI test logs can echo inputText.
 # Upload only deliberate screenshots captured outside the password screen.
 if ! "$HOME/.maestro/bin/maestro" --device "$udid" test scripts/apple-listing-flow.yaml > /tmp/nearry-maestro-private.log 2>&1; then
-  echo '::error::iPhone screenshot flow failed; private input logs were not published.'
+  python3 - <<'PYLOG'
+import os,re
+from pathlib import Path
+text=Path('/tmp/nearry-maestro-private.log').read_text(errors='replace')
+text=text.replace(os.environ['MAESTRO_REVIEW_PASSWORD'],'[private]')
+text=re.sub(r'(?im)^.*inputText.*$', '[private input command]', text)
+Path('apple-listing-screenshots/capture.log').write_text(text)
+print(text[-7000:])
+PYLOG
+  xcrun simctl io "$udid" screenshot apple-listing-screenshots/00-failure.png || true
+  echo '::error::Screenshot flow failed; see sanitized diagnostics.' 
   exit 1
 fi
 python3 - <<'PY'

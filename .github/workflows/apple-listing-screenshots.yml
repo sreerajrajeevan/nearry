@@ -24,24 +24,36 @@ jobs:
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: simulator_app
+        with:
+          path: build/Build/Products/Release-iphonesimulator/Nearry.app
+          key: apple-listing-app-${{ runner.os }}-${{ runner.arch }}-0f7a5dd-v1
       - uses: actions/setup-node@v4
+        if: steps.simulator_app.outputs.cache-hit != 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+        if: steps.simulator_app.outputs.cache-hit != 'true'
       - run: python3 -m pip install --break-system-packages pillow && python3 assets/generate_icons.py
+        if: steps.simulator_app.outputs.cache-hit != 'true'
       - name: Generate the iPhone project
+        if: steps.simulator_app.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --no-install
       - uses: actions/cache@v4
+        if: steps.simulator_app.outputs.cache-hit != 'true'
         with:
           path: |
             ios/Pods
             ~/Library/Caches/CocoaPods
           key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'app.json', 'app.config.js', 'react-native.config.js') }}
       - name: Install CocoaPods
+        if: steps.simulator_app.outputs.cache-hit != 'true'
         working-directory: ios
         run: pod install
       - name: Check App Store review essentials in Info.plist
+        if: steps.simulator_app.outputs.cache-hit != 'true'
         run: |
           plist=$(ls ios/*/Info.plist | grep -v Pods | head -1)
           echo "Checking $plist"
@@ -57,6 +69,7 @@ jobs:
           ls ios/*/PrivacyInfo.xcprivacy >/dev/null 2>&1 || { echo "::error::No PrivacyInfo.xcprivacy privacy manifest"; missing=1; }
           exit $missing
       - name: Build for the iPhone Simulator (release, local signature)
+        if: steps.simulator_app.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           workspace=$(ls -d ios/*.xcworkspace | head -1)
@@ -69,6 +82,13 @@ jobs:
             DEVELOPMENT_TEAM=SZZD8M3846 \
             -quiet | tail -200
           echo "APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" >> "$GITHUB_ENV"
+      - uses: actions/cache/save@v4
+        if: steps.simulator_app.outputs.cache-hit != 'true'
+        with:
+          path: build/Build/Products/Release-iphonesimulator/Nearry.app
+          key: apple-listing-app-${{ runner.os }}-${{ runner.arch }}-0f7a5dd-v1
+      - name: Locate simulator app
+        run: echo "APP=build/Build/Products/Release-iphonesimulator/Nearry.app" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -80,12 +100,14 @@ jobs:
       - name: Capture genuine iPhone screens
         env:
           MAESTRO_REVIEW_PASSWORD: ${{ secrets.NEARRY_SCREENSHOT_REVIEW_PASSWORD }}
-          MAESTRO_CLI_NO_ANALYTICS: 1
+          MAESTRO_CLI_NO_ANALYTICS: "true"
         run: bash scripts/apple-listing-screenshots.sh "$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: apple-listing-screenshots
-          path: apple-listing-screenshots/*.png
+          path: |
+            apple-listing-screenshots/*.png
+            apple-listing-screenshots/capture.log
           if-no-files-found: warn
           retention-days: 1

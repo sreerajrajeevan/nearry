@@ -5,8 +5,12 @@ appId: com.nearry.app
     permissions:
       all: deny
 - extendedWaitUntil:
-    visible: "Already have an account.*"
+    visible: "Personal.*"
     timeout: 90000
+- scrollUntilVisible:
+    element: "Already have an account.*"
+    direction: DOWN
+    timeout: 20000
 - takeScreenshot: apple-listing-screenshots/04-welcome
 - tapOn: "Already have an account.*"
 - tapOn:
