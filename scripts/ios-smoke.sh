@@ -14,9 +14,11 @@ import json, sys
 devices = json.load(sys.stdin)["devices"]
 ios = sorted((r for r in devices if "iOS" in r), key=lambda r: [int(x) for x in r.rsplit("iOS-", 1)[1].split("-")])
 for runtime in reversed(ios):
-    for d in devices[runtime]:
-        if d["name"].startswith("iPhone") and "SE" not in d["name"]:
-            print(d["udid"]); sys.exit()
+    candidates = [d for d in devices[runtime] if d["name"].startswith("iPhone") and "SE" not in d["name"]]
+    # Prefer a large iPhone so genuine screenshots suit the primary store slot.
+    candidates.sort(key=lambda d: ("Pro Max" not in d["name"], "Plus" not in d["name"]))
+    if candidates:
+        print(candidates[0]["udid"]); sys.exit()
 sys.exit("No iPhone simulator found")
 ')
 echo "Simulator: $(xcrun simctl list devices | grep "$udid" | head -1)"

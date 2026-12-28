@@ -16,7 +16,8 @@ jobs:
   ios-simulator:
     # Mac machines are free only for public repositories; skip when private.
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-15
+    # Avoid the currently capacity-constrained arm64 pool.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       CI: 1
@@ -38,7 +39,7 @@ jobs:
           path: |
             ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'package.json', 'app.json', 'app.config.js', 'react-native.config.js') }}
+          key: pods-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'app.json', 'app.config.js', 'react-native.config.js') }}
       - name: Install CocoaPods
         working-directory: ios
         run: pod install
