@@ -10,7 +10,11 @@ jobs:
     # Mac machines are free only for public repositories; skip when private.
     if: ${{ !github.event.repository.private }}
     # Avoid the currently capacity-constrained arm64 pool.
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
       CI: 1
@@ -32,7 +36,7 @@ jobs:
       - name: Check cached app supports this simulator architecture
         id: simulator_app_arch
         run: |
-          if [ -f build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry ] && lipo -verify_arch arm64 build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry; then
+          if [ -f build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry ] && lipo -verify_arch "$(uname -m)" build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry; then
             echo "usable=true" >> "$GITHUB_OUTPUT"
           else
             echo "usable=false" >> "$GITHUB_OUTPUT"
@@ -97,8 +101,8 @@ jobs:
           key: apple-listing-app-${{ runner.os }}-${{ runner.arch }}-0f7a5dd-v1
       - name: Locate simulator app
         run: echo "APP=build/Build/Products/Release-iphonesimulator/Nearry.app" >> "$GITHUB_ENV"
-      - name: Install native UI project generator
-        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
+      - name: Prepare native UI project library
+        run: ruby -e 'require "xcodeproj"' || gem install --user-install xcodeproj -v 1.27.0 --no-document
       - name: Capture with Apple native UI tests
         env:
           NEARRY_REVIEW_PASSWORD: ${{ secrets.NEARRY_SCREENSHOT_REVIEW_PASSWORD }}
@@ -106,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: apple-listing-screenshots
+          name: apple-listing-screenshots-${{ runner.arch }}
           path: |
             apple-listing-screenshots/*.png
             apple-listing-screenshots/capture.log

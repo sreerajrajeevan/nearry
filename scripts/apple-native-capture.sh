@@ -19,7 +19,7 @@ xcrun simctl install "$udid" "$1"
 xcrun simctl launch "$udid" com.nearry.app || { sleep 15; xcrun simctl launch "$udid" com.nearry.app; }
 sleep 30
 xcrun simctl io "$udid" screenshot apple-listing-screenshots/00-startup.png
-(cd scripts/apple-native-capture && xcodegen generate)
+ruby scripts/apple-native-capture/generate.rb
 xcodebuild build-for-testing -project scripts/apple-native-capture/NearryCapture.xcodeproj -scheme NearryCapture -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/nearry-native-capture CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES DEVELOPMENT_TEAM=SZZD8M3846 -quiet > /tmp/nearry-native-build.log 2>&1 || { tail -80 /tmp/nearry-native-build.log; exit 1; }
 python3 - <<'PY'
 import plistlib,os
