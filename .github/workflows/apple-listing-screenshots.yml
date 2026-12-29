@@ -101,12 +101,10 @@ jobs:
           key: apple-listing-app-${{ runner.os }}-${{ runner.arch }}-0f7a5dd-v1
       - name: Locate simulator app
         run: echo "APP=build/Build/Products/Release-iphonesimulator/Nearry.app" >> "$GITHUB_ENV"
-      - name: Prepare native UI project library
-        run: ruby -e 'require "xcodeproj"' || gem install --user-install xcodeproj -v 1.27.0 --no-document
-      - name: Capture with Apple native UI tests
+      - name: Capture directly from the saved iPhone build
         env:
           NEARRY_REVIEW_PASSWORD: ${{ secrets.NEARRY_SCREENSHOT_REVIEW_PASSWORD }}
-        run: bash scripts/apple-native-capture.sh "$APP"
+        run: bash scripts/apple-direct-capture.sh "$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
