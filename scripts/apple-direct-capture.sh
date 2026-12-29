@@ -1,6 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p apple-listing-screenshots
+python3 - <<'PRE'
+import os,json
+from pathlib import Path
+p=Path('/tmp/nearry-review-login.json');p.write_text(json.dumps({'email':'nearry.play.personal@example.invalid','password':os.environ['NEARRY_REVIEW_PASSWORD']}));p.chmod(0o600)
+PRE
+status=$(curl --silent --show-error --max-time 40 -w '%{http_code}' -o /tmp/nearry-review-session.json -H "apikey: $EXPO_PUBLIC_SUPABASE_ANON_KEY" -H 'Content-Type: application/json' --data-binary @/tmp/nearry-review-login.json "$EXPO_PUBLIC_SUPABASE_URL/auth/v1/token?grant_type=password")
+if [ "$status" != 200 ]; then
+  python3 - <<'PRE'
+import json
+from pathlib import Path
+try: print('Reviewer access check failed:',json.loads(Path('/tmp/nearry-review-session.json').read_text()).get('error_code','unknown'))
+except Exception: print('Reviewer access response unavailable')
+PRE
+  exit 1
+fi
+chmod 600 /tmp/nearry-review-session.json
+echo 'Reviewer access verified; starting iPhone simulator'
 udid=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 rs=json.load(sys.stdin)["devices"]
@@ -22,11 +39,7 @@ from pathlib import Path
 url=os.environ['EXPO_PUBLIC_SUPABASE_URL'];key=os.environ['EXPO_PUBLIC_SUPABASE_ANON_KEY']
 headers={'apikey':key,'Content-Type':'application/json'}
 body=json.dumps({'email':'nearry.play.personal@example.invalid','password':os.environ['NEARRY_REVIEW_PASSWORD']}).encode()
-request=urllib.request.Request(url+'/auth/v1/token?grant_type=password',data=body,headers=headers)
-try:
- with urllib.request.urlopen(request,timeout=40) as r:session=json.load(r)
-except Exception:
- sys.exit('Restricted reviewer sign-in failed')
+session=json.loads(Path('/tmp/nearry-review-session.json').read_text())
 assert session.get('access_token') and session.get('user'),'Reviewer sign-in incomplete'
 session.setdefault('expires_at',int(time.time())+session['expires_in'])
 storage=Path(sys.argv[1])/'Library/Application Support/com.nearry.app/RCTAsyncLocalStorage_V1'
