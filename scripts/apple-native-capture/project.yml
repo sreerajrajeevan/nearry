@@ -1,0 +1,37 @@
+name: NearryCapture
+settings:
+  SWIFT_VERSION: "5.0"
+  GENERATE_INFOPLIST_FILE: YES
+  DEVELOPMENT_TEAM: SZZD8M3846
+  CODE_SIGN_IDENTITY: "-"
+  CODE_SIGNING_ALLOWED: YES
+  TARGETED_DEVICE_FAMILY: "1"
+targets:
+  ScreenshotHost:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.1"
+    sources: [Host]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.nearry.screenshotshost
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  ScreenshotTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "15.1"
+    sources: [Tests]
+    dependencies:
+      - target: ScreenshotHost
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.nearry.screenshotstests
+      TEST_TARGET_NAME: ScreenshotHost
+schemes:
+  NearryCapture:
+    build:
+      targets:
+        ScreenshotHost: all
+        ScreenshotTests: [test]
+    test:
+      targets: [ScreenshotTests]
+      parallelizable: false
+      captureScreenshotsAutomatically: false

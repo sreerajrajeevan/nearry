@@ -89,19 +89,12 @@ jobs:
           key: apple-listing-app-${{ runner.os }}-${{ runner.arch }}-0f7a5dd-v1
       - name: Locate simulator app
         run: echo "APP=build/Build/Products/Release-iphonesimulator/Nearry.app" >> "$GITHUB_ENV"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Install official Maestro CLI
-        run: |
-          curl -fsSL https://get.maestro.mobile.dev -o /tmp/install-maestro.sh
-          bash /tmp/install-maestro.sh
-      - name: Capture genuine iPhone screens
+      - name: Install native UI project generator
+        run: brew install xcodegen
+      - name: Capture with Apple native UI tests
         env:
-          MAESTRO_REVIEW_PASSWORD: ${{ secrets.NEARRY_SCREENSHOT_REVIEW_PASSWORD }}
-          MAESTRO_CLI_NO_ANALYTICS: "true"
-        run: bash scripts/apple-listing-screenshots.sh "$APP"
+          NEARRY_REVIEW_PASSWORD: ${{ secrets.NEARRY_SCREENSHOT_REVIEW_PASSWORD }}
+        run: bash scripts/apple-native-capture.sh "$APP"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
