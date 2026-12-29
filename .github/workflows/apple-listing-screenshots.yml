@@ -13,9 +13,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CI: 1
       EXPO_NO_TELEMETRY: 1
@@ -36,7 +36,7 @@ jobs:
       - name: Check cached app supports this simulator architecture
         id: simulator_app_arch
         run: |
-          if [ -f build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry ] && lipo -verify_arch "$(uname -m)" build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry; then
+          if [ -f build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry ] && lipo build/Build/Products/Release-iphonesimulator/Nearry.app/Nearry -verify_arch "$(uname -m)"; then
             echo "usable=true" >> "$GITHUB_OUTPUT"
           else
             echo "usable=false" >> "$GITHUB_OUTPUT"

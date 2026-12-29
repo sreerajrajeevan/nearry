@@ -5,7 +5,7 @@ mkdir -p apple-listing-screenshots
 udid=$(xcrun simctl list devices available -j | python3 -c '
 import json,sys
 rs=json.load(sys.stdin)["devices"]
-for r in sorted(rs,reverse=True):
+for r in sorted(rs,key=lambda r:("iOS-18" not in r,r),reverse=False):
     if "iOS" not in r:continue
     for name in ["iPhone 17 Pro","iPhone 16 Pro","iPhone 16","iPhone 15 Pro"]:
         for d in rs[r]:
@@ -19,8 +19,10 @@ xcrun simctl install "$udid" "$1"
 xcrun simctl launch "$udid" com.nearry.app || { sleep 15; xcrun simctl launch "$udid" com.nearry.app; }
 sleep 30
 xcrun simctl io "$udid" screenshot apple-listing-screenshots/00-startup.png
+echo "Nearry launched; preparing native test runner"
 ruby scripts/apple-native-capture/generate.rb
 xcodebuild build-for-testing -project scripts/apple-native-capture/NearryCapture.xcodeproj -scheme NearryCapture -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/nearry-native-capture CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=YES DEVELOPMENT_TEAM=SZZD8M3846 -quiet > /tmp/nearry-native-build.log 2>&1 || { tail -80 /tmp/nearry-native-build.log; exit 1; }
+echo "Native test runner built"
 python3 - <<'PY'
 import plistlib,os
 from pathlib import Path
