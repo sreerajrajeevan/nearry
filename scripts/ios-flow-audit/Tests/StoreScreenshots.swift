@@ -1,12 +1,11 @@
 import XCTest
+import UIKit
 
 final class StoreScreenshots: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "com.nearry.app")
     var lane: String { ProcessInfo.processInfo.environment["NEARRY_TEST_LANE"] ?? "personal" }
     func element(_ label: String) -> XCUIElement {
-        let buttons = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label))
-        if buttons.count > 0 { return buttons.firstMatch }
-        return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label)).firstMatch
+        return app.buttons[label].firstMatch
     }
     func tap(_ label: String, scroll: Bool = false) {
         if scroll {
@@ -68,13 +67,14 @@ final class StoreScreenshots: XCTestCase {
         tap("Privacy policy", scroll: true)
         healthy(); try shot("privacy"); back()
         tap("Delete my account", scroll: true)
-        XCTAssertTrue(element("Delete your account").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Delete your account"].waitForExistence(timeout: 10))
         XCTAssertFalse(element("Permanently delete my account").isEnabled, "Deletion should require explicit confirmation")
         try shot("deletion-confirmation-only")
         back(); back()
     }
     func testAccountFlow() throws {
         continueAfterFailure = false
+        print("SIMULATOR_REDUCE_MOTION " + String(UIAccessibility.isReduceMotionEnabled))
         try login()
         if lane == "business" {
             tap("Bookings"); healthy(); try shot("03-bookings")

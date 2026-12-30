@@ -91,6 +91,7 @@ run(['xcrun', 'simctl', 'boot', udid], name='boot')
 if run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], timeout=300, name='boot-ready'):
     sys.exit(3)
 run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--dataNetwork', 'wifi', '--wifiMode', 'active', '--wifiBars', '3', '--batteryState', 'charged', '--batteryLevel', '100'], name='status-bar')
+run(['xcrun', 'simctl', 'spawn', udid, 'defaults', 'write', 'com.apple.Accessibility', 'ReduceMotionEnabled', '-bool', 'YES'], name='reduce-motion')
 template = next(pathlib.Path('/tmp/nearry-flow-runner/Build/Products').glob('*.xctestrun'))
 original = plistlib.loads(template.read_bytes())
 
