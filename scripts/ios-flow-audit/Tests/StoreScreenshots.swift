@@ -5,7 +5,7 @@ final class StoreScreenshots: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "com.nearry.app")
     var lane: String { ProcessInfo.processInfo.environment["NEARRY_TEST_LANE"] ?? "personal" }
     func element(_ label: String) -> XCUIElement {
-        return app.buttons[label].firstMatch
+        return app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@ OR label ENDSWITH %@", label, label, " " + label)).firstMatch
     }
     func tap(_ label: String, scroll: Bool = false) {
         if scroll {
