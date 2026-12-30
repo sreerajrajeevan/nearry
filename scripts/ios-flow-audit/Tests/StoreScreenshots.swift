@@ -47,11 +47,13 @@ final class StoreScreenshots: XCTestCase {
         let email = app.textFields["Email"].firstMatch
         XCTAssertTrue(email.waitForExistence(timeout: 20), "Email sign-in missing")
         email.tap()
-        email.typeText("nearry.play." + lane + "@example.invalid\n")
+        email.typeText("nearry.play." + lane + "@example.invalid")
+        tap("Continue with email", scroll: true)
         let secure = app.secureTextFields["Password"].firstMatch
         XCTAssertTrue(secure.waitForExistence(timeout: 20), "Reviewer password form missing")
         secure.tap()
-        secure.typeText(password + "\n")
+        secure.typeText(password)
+        tap("Sign in", scroll: true)
         XCTAssertTrue(element(lane == "business" ? "Dashboard" : "Discover").waitForExistence(timeout: 60), "Sign-in did not reach account home")
         Thread.sleep(forTimeInterval: 3)
         healthy()
@@ -68,7 +70,10 @@ final class StoreScreenshots: XCTestCase {
         healthy(); try shot("privacy"); back()
         tap("Delete my account", scroll: true)
         XCTAssertTrue(app.staticTexts["Delete your account"].waitForExistence(timeout: 10))
-        XCTAssertFalse(element("Permanently delete my account").isEnabled, "Deletion should require explicit confirmation")
+        let delete = element("Permanently delete my account")
+        for _ in 0..<5 { if delete.exists { break }; app.swipeUp() }
+        XCTAssertTrue(delete.exists, "Account deletion confirmation is missing")
+        XCTAssertFalse(delete.isEnabled, "Deletion should require explicit confirmation")
         try shot("deletion-confirmation-only")
         back(); back()
     }
@@ -85,7 +90,9 @@ final class StoreScreenshots: XCTestCase {
             tap("Dashboard")
             tap("Create Offer")
             healthy(); try shot("07-create-offer")
-            XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 20), "Verified reviewer business cannot open offer editor")
+            let title = app.textFields["Title"].firstMatch
+            for _ in 0..<5 { if title.exists { break }; app.swipeUp() }
+            XCTAssertTrue(title.waitForExistence(timeout: 20), "Verified reviewer business cannot open offer editor")
         } else {
             tap("My plans"); healthy(); try shot("03-my-plans")
             tap("Chats"); healthy(); try shot("04-chats")
@@ -97,9 +104,9 @@ final class StoreScreenshots: XCTestCase {
             try shot("06-edit-profile"); back()
             try safetyScreens()
             tap("Create")
-            XCTAssertTrue(app.textFields["Title"].waitForExistence(timeout: 20), "Completed reviewer profile cannot create plans")
             let title = app.textFields["Title"].firstMatch
-            for _ in 0..<5 { if title.isHittable { break }; app.swipeUp() }
+            for _ in 0..<5 { if title.exists && title.isHittable { break }; app.swipeUp() }
+            XCTAssertTrue(title.waitForExistence(timeout: 20), "Completed reviewer profile cannot create plans")
             title.tap(); title.typeText("Simulator check - not published")
             XCTAssertEqual(title.value as? String, "Simulator check - not published", "Title appended unwanted starter text")
             app.swipeUp()
