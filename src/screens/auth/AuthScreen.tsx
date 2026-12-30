@@ -3,7 +3,6 @@ import {
   normalizeEmail,
   normalizeEmailCode,
 } from "../../utils/emailSignIn";
-import { signInReviewer } from "../../services/reviewerAuth";
 import {
   emailOtpEnabled,
   isReviewerEmail,
@@ -35,7 +34,14 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
   const isLogin = mode === "login";
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { sendOtp, verifyOtp, signInGoogle, signInApple, loading } = useAuth();
+  const {
+    sendOtp,
+    verifyOtp,
+    signInGoogle,
+    signInApple,
+    signInReviewer,
+    loading,
+  } = useAuth();
   const [appleReady, setAppleReady] = useState(false);
   useEffect(() => {
     let live = true;
@@ -88,14 +94,14 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
   const fail = (e: unknown) =>
     setError(e instanceof Error ? e.message : "Something went wrong.");
 
-  const sendCode = async () => {
+  const sendCode = async (submittedEmail = email) => {
     if (!emailOtpEnabled) return;
     if (busy || actionLock.current) return;
     setErrorFor("email");
     setError(null);
-    if (Date.now() < cooldowns.current.expiresAt(email))
+    if (Date.now() < cooldowns.current.expiresAt(submittedEmail))
       return setError("Please wait before requesting another code.");
-    const clean = normalizeEmail(email);
+    const clean = normalizeEmail(submittedEmail);
     if (!isValidEmail(clean)) return setError("Enter a valid email address.");
     // Play reviewers use provisioned accounts with a password, not a code.
     if (reviewerLoginEnabled && isReviewerEmail(clean)) {
@@ -129,12 +135,12 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
     }
   };
 
-  const confirmCode = async () => {
+  const confirmCode = async (submittedCode = code) => {
     if (!emailOtpEnabled) return;
     if (busy || actionLock.current) return;
     setErrorFor("email");
     setError(null);
-    if (!isValidOtp(code))
+    if (!isValidOtp(submittedCode))
       return setError("Enter the full code from your email (6–10 digits).");
     const run = version.current;
     actionLock.current = true;
@@ -142,7 +148,7 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
     try {
       await verifyOtp(
         sentTo ?? normalizeEmail(email),
-        normalizeEmailCode(code),
+        normalizeEmailCode(submittedCode),
       );
       // RootNavigator routes on session+profile automatically.
     } catch (e) {
@@ -193,7 +199,7 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
     }
   };
 
-  const reviewer = async () => {
+  const reviewer = async (submittedPassword = password) => {
     if (busy || actionLock.current || !reviewerLoginEnabled) return;
     const run = version.current;
     setError(null);
@@ -201,7 +207,7 @@ export function AuthScreen({ accountType, mode, onBack }: Props) {
     actionLock.current = true;
     setPendingAction("reviewer");
     try {
-      await signInReviewer(email, password);
+      await signInReviewer(email, submittedPassword, accountType);
       if (run === version.current) setPassword("");
       // The normal auth subscription restores the real profile and saved role.
     } catch (e) {

@@ -40,6 +40,7 @@ import {
   updateProfile,
 } from "../services/profile";
 import { signInWithApple } from "../services/appleAuth";
+import { signInReviewer as serviceSignInReviewer } from "../services/reviewerAuth";
 import { RequestVersion } from "../utils/requestVersion";
 import type { OnboardingPreferences } from "../utils/onboarding";
 import { AccountChoiceStore } from "../services/accountChoice";
@@ -90,6 +91,11 @@ type AuthState = {
   verifyOtp: (email: string, code: string) => Promise<void>;
   signInGoogle: (accountType: AccountType) => Promise<void>;
   signInApple: (accountType: AccountType) => Promise<void>;
+  signInReviewer: (
+    email: string,
+    password: string,
+    accountType: AccountType,
+  ) => Promise<void>;
   signOut: (localOnly?: boolean) => Promise<void>;
   enterDemoMode: (accountType?: AccountType) => void;
   exitDemoMode: () => void;
@@ -577,6 +583,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         intendedRole,
         roleMismatch,
         clearRoleMismatch: () => setRoleMismatch(null),
+        signInReviewer: (email, password, role) =>
+          action(async () => {
+            await remember(role, "email", email);
+            try {
+              await serviceSignInReviewer(email, password);
+            } catch (e) {
+              await accountChoices.clear();
+              await AsyncStorage.removeItem("nearry.pendingRole");
+              throw e;
+            }
+          }),
         sendOtp: (email, role, name, signup = true) =>
           action(async () => {
             await remember(role, "email", email);

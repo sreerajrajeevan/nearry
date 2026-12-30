@@ -22,7 +22,7 @@ type Props = {
   reviewerMode: boolean;
   password: string;
   setPassword: (value: string) => void;
-  reviewer: () => Promise<void>;
+  reviewer: (password?: string) => Promise<void>;
   business: boolean;
   isLogin: boolean;
   step: "email" | "code";
@@ -37,8 +37,8 @@ type Props = {
   configured: boolean;
   setEmail: (value: string) => void;
   setCode: (value: string) => void;
-  sendCode: () => Promise<void>;
-  confirmCode: () => Promise<void>;
+  sendCode: (email?: string) => Promise<void>;
+  confirmCode: (code?: string) => Promise<void>;
   google: () => Promise<void>;
   /** Sign in with Apple; set only on iPhones that support it. */
   apple?: () => Promise<void>;
@@ -194,7 +194,7 @@ export function AuthPresentation(p: Props) {
             autoCorrect={false}
             clearable
             returnKeyType="send"
-            onSubmitEditing={() => void p.sendCode()}
+            onSubmitEditing={(event) => void p.sendCode(event.nativeEvent.text)}
           />
           <View style={styles.action}>
             <OnboardingButton
@@ -226,7 +226,9 @@ export function AuthPresentation(p: Props) {
             autoComplete="one-time-code"
             textContentType="oneTimeCode"
             autoFocus
-            onSubmitEditing={() => void p.confirmCode()}
+            onSubmitEditing={(event) =>
+              void p.confirmCode(event.nativeEvent.text)
+            }
             returnKeyType="send"
           />
           <View style={styles.action}>
@@ -267,7 +269,7 @@ export function AuthPresentation(p: Props) {
             autoFocus
             autoComplete="current-password"
             returnKeyType="go"
-            onSubmitEditing={() => void p.reviewer()}
+            onSubmitEditing={(event) => void p.reviewer(event.nativeEvent.text)}
           />
           <View style={styles.action}>
             <OnboardingButton
