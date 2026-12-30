@@ -1,7 +1,6 @@
 name: Apple listing screenshots
 on:
-  push:
-    branches: [release/apple-listing-screenshots]
+  workflow_dispatch:
 concurrency:
   group: apple-listing-screenshots
   cancel-in-progress: true

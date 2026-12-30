@@ -1,0 +1,40 @@
+name: iPhone personal and business flow audit
+on:
+  push:
+    branches: [release/apple-listing-screenshots]
+  workflow_dispatch:
+concurrency:
+  group: ios-review-flow-audit
+  cancel-in-progress: true
+jobs:
+  audit:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    env:
+      CI: 1
+      APP: build/Build/Products/Release-iphonesimulator/Nearry.app
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: build/Build/Products/Release-iphonesimulator/Nearry.app
+          key: apple-listing-app-macOS-X64-0f7a5dd-v1
+          fail-on-cache-miss: true
+      - name: Verify saved simulator binary
+        run: lipo "$APP/Nearry" -verify_arch x86_64
+      - name: Prepare native UI-test project library
+        run: ruby -e 'require "xcodeproj"'
+      - name: Exercise both account types without publishing content
+        env:
+          NEARRY_SCREENSHOT_REVIEW_PASSWORD: ${{ secrets.NEARRY_SCREENSHOT_REVIEW_PASSWORD }}
+          NEARRY_BUSINESS_REVIEW_PASSWORD: ${{ secrets.NEARRY_BUSINESS_REVIEW_PASSWORD }}
+        run: python3 scripts/ios-flow-audit/run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-flow-audit
+          path: ios-flow-results/
+          retention-days: 3
