@@ -9,11 +9,15 @@ final class StoreScreenshots: XCTestCase {
         return app.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR identifier == %@", label, label)).firstMatch
     }
     func tap(_ label: String, scroll: Bool = false) {
+        if scroll {
+            for _ in 0..<7 {
+                let current = element(label)
+                if current.exists && current.isHittable { break }
+                app.swipeUp()
+            }
+        }
         let e = element(label)
         XCTAssertTrue(e.waitForExistence(timeout: 15), "Missing control: " + label)
-        if scroll {
-            for _ in 0..<7 { if e.isHittable { break }; app.swipeUp() }
-        }
         XCTAssertTrue(e.isHittable, "Control is hidden: " + label)
         e.tap()
     }
@@ -39,6 +43,7 @@ final class StoreScreenshots: XCTestCase {
         XCTAssertTrue(element("Already have an account? Log in").waitForExistence(timeout: 60), "Welcome did not appear")
         try shot("01-welcome")
         tap("Already have an account? Log in", scroll: true)
+        app.swipeUp()
         tap(lane == "business" ? "Business" : "Personal", scroll: true)
         let email = app.textFields["Email"].firstMatch
         XCTAssertTrue(email.waitForExistence(timeout: 20), "Email sign-in missing")

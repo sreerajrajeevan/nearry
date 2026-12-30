@@ -1,4 +1,4 @@
-import json, os, pathlib, plistlib, re, shutil, signal, subprocess, sys
+import json, os, pathlib, plistlib, re, shutil, signal, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'ios-flow-results'
@@ -15,12 +15,24 @@ def run(args, timeout=180, name='command', private=False):
     log_path = pathlib.Path('/tmp') / ('nearry-flow-' + name + '.log')
     with log_path.open('w') as log:
         process = subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
-        try:
-            result = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-            result = 124
+        deadline = time.monotonic() + timeout
+        completed_at = None
+        conclusion = None
+        while process.poll() is None:
+            if name.endswith('-ui'):
+                current = log_path.read_text(errors='replace')
+                if '** TEST EXECUTE FAILED **' in current:
+                    conclusion = 65
+                elif '** TEST EXECUTE SUCCEEDED **' in current:
+                    conclusion = 0
+                if conclusion is not None and completed_at is None:
+                    completed_at = time.monotonic()
+            if time.monotonic() >= deadline or (completed_at is not None and time.monotonic() - completed_at > 15):
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                break
+            time.sleep(1)
+        result = conclusion if conclusion is not None else (124 if process.returncode == -signal.SIGKILL else process.returncode)
     text = sanitized(log_path.read_text(errors='replace'))
     (OUT / (name + '.log')).write_text(text)
     if result:
