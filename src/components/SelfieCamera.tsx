@@ -2,9 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { AppState, Modal, StyleSheet, Text, View } from "react-native";
 import { CameraView } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Button } from "./Button";
 import { colors, typography } from "../theme";
+import { ModalSafeArea } from "./ModalSafeArea";
 
 export function SelfieCamera({
   onCapture,
@@ -70,7 +70,7 @@ export function SelfieCamera({
 
   return (
     <Modal visible animationType="slide" onRequestClose={dismiss}>
-      <SafeAreaView style={styles.screen}>
+      <ModalSafeArea style={styles.screen}>
         <View style={styles.heading}>
           <Text style={styles.title}>Take your selfie</Text>
           <Text style={styles.copy}>
@@ -110,7 +110,7 @@ export function SelfieCamera({
           />
           <Button title="Cancel" variant="secondary" onPress={dismiss} />
         </View>
-      </SafeAreaView>
+      </ModalSafeArea>
     </Modal>
   );
 }

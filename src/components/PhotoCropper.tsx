@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import type { GestureResponderEvent } from "react-native";
 import Slider from "@react-native-community/slider";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -23,6 +22,7 @@ import {
   moveCropGesture,
   CropGesture,
 } from "../utils/cropGesture";
+import { ModalSafeArea } from "./ModalSafeArea";
 
 type Source = { uri: string; width: number; height: number };
 /** App-owned controls stay inside safe areas, independent of OEM crop activities. */
@@ -206,7 +206,7 @@ export function PhotoCropper({
         if (!lock.current) onCancel();
       }}
     >
-      <SafeAreaView style={[styles.screen, avatar && styles.avatarScreen]}>
+      <ModalSafeArea style={[styles.screen, avatar && styles.avatarScreen]}>
         {avatar && (
           <StatusBar barStyle="light-content" backgroundColor={colors.night} />
         )}
@@ -433,7 +433,7 @@ export function PhotoCropper({
             />
           ) : null}
         </View>
-      </SafeAreaView>
+      </ModalSafeArea>
     </Modal>
   );
 }
