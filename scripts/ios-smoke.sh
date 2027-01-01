@@ -55,7 +55,10 @@ done
 kill "$logger" 2>/dev/null || true
 
 failed=0
-if ! xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bundle"; then
+# Read the whole list first: with pipefail, "| grep -q" stops reading at the
+# first match, the listing dies of a broken pipe and a running app looks gone.
+running=$(xcrun simctl spawn "$udid" launchctl list)
+if ! grep -q "UIKitApplication:$bundle" <<<"$running"; then
   echo "::error::Nearry is no longer running 30 s after launch (crash on start)."
   failed=1
 fi
