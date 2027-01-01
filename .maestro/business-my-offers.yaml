@@ -5,7 +5,6 @@ name: business-my-offers
 - tapOn: "Business.*"
 - scrollUntilVisible:
     element: "My offers.*"
-    centerElement: true
 - tapOn: "My offers.*"
 - extendedWaitUntil:
     visible: "Back"

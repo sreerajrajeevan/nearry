@@ -13,5 +13,14 @@ appId: com.nearry.app
 - scroll
 - tapOn: "Personal demo"
 - extendedWaitUntil:
+    visible: "Your plans? for today|Discover.*"
+    timeout: 30000
+# The demo has a plan today, so its reminder sheet opens over Discover.
+- runFlow:
+    when:
+      visible: "Your plans? for today"
+    commands:
+      - tapOn: "Close"
+- extendedWaitUntil:
     visible: "Discover.*"
     timeout: 30000
