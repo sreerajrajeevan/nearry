@@ -1,6 +1,11 @@
 import { listPlanGroups } from "./planGroups";
-import { requireSupabase, isDemoMode } from "./supabase";
-import { mockConversations, mockNotifications } from "../data/mock";
+import { requireSupabase, isDemoMode, isBusinessDemo } from "./supabase";
+import {
+  businessDemoConversations,
+  mockBookings,
+  mockConversations,
+  mockNotifications,
+} from "../data/mock";
 
 export type UnreadCounts = {
   warning?: { id: string; message: string };
@@ -10,9 +15,14 @@ export type UnreadCounts = {
 };
 export async function getUnreadCounts(myId?: string): Promise<UnreadCounts> {
   if (isDemoMode()) {
-    const groups = myId ? await listPlanGroups(myId) : [];
+    // The business demo has only its booking chats and no plan groups.
+    const business = isBusinessDemo();
+    const groups = myId && !business ? await listPlanGroups(myId) : [];
+    const chats = business
+      ? businessDemoConversations(mockConversations, mockBookings)
+      : mockConversations;
     const messages =
-      mockConversations.filter((c) => c.unreadCount > 0).length +
+      chats.filter((c) => c.unreadCount > 0).length +
       groups.filter((g) => g.unreadCount).length;
     const unread = mockNotifications.filter((n) => !n.read);
     return {

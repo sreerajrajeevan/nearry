@@ -470,7 +470,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDemoDetails({});
     setDemoRole(role);
     setDemo(true);
-    setDemoMode(true);
+    setDemoMode(true, role);
     setProfile(null);
     profileRef.current = null;
     setProfileError("");

@@ -42,11 +42,17 @@ export function configureAuthStorage(storage: SupportedStorage) {
  * demo. Real auth/data paths never consult it as a fallback.
  */
 let demoMode = false;
-export function setDemoMode(on: boolean) {
+let demoBusiness = false;
+export function setDemoMode(on: boolean, role?: "personal" | "business") {
   demoMode = on;
+  demoBusiness = on && role === "business";
 }
 export function isDemoMode() {
   return demoMode;
+}
+/** The demo is being viewed as the sample business (Studio Nine). */
+export function isBusinessDemo() {
+  return demoMode && demoBusiness;
 }
 
 /** Returns the shared client, or null when the backend is not configured. */

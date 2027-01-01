@@ -462,3 +462,32 @@ mockOffers.unshift(
     endsAt: new Date(Date.now() + 32 * 86400000).toISOString(),
   },
 );
+
+/** The sample business's own id in the demo (Studio Nine). */
+export const DEMO_BUSINESS_ID = "b1";
+
+/**
+ * The demo chats as the sample business sees them: only its booking chats,
+ * named after the customer, about the booked offer. The shared sample chats
+ * are written from the personal demo's side.
+ */
+export function businessDemoConversations(
+  conversations: Conversation[],
+  bookings: Booking[],
+): Conversation[] {
+  return conversations.flatMap((c) => {
+    if (!c.bookingId || c.otherUserId !== DEMO_BUSINESS_ID) return [];
+    const booking = bookings.find((b) => b.id === c.bookingId);
+    if (!booking) return [];
+    return [
+      {
+        ...c,
+        otherUserId: booking.customerId,
+        otherName: booking.customerName ?? "Customer",
+        otherIsBusiness: false,
+        otherBusinessName: undefined,
+        contextTitle: booking.offerTitle ?? c.contextTitle,
+      },
+    ];
+  });
+}
