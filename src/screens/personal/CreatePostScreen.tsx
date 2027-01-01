@@ -20,6 +20,8 @@ export function CreatePostScreen() {
   const params =
     useRoute<RouteProp<PersonalTabParamList, "CreatePost">>().params;
   const [prompt, setPrompt] = useState(false);
+  // The tab stays mounted, so a published plan's answers would still be there.
+  const [published, setPublished] = useState(0);
   const ready = personalProfileReady(profile);
   useFocusEffect(
     useCallback(() => {
@@ -29,6 +31,13 @@ export function CreatePostScreen() {
   const complete = () => {
     setPrompt(false);
     navigation.navigate("CompleteProfile");
+  };
+  const showMyPosts = () => {
+    setPublished((count) => count + 1);
+    navigation.setParams({ venueId: undefined, urgent: undefined });
+    // Back from My posts goes to Discover, not to an empty form.
+    navigation.navigate("Nearby");
+    navigation.navigate("MyPosts");
   };
   if (!ready)
     return (
@@ -53,13 +62,13 @@ export function CreatePostScreen() {
   return (
     <PostEditor
       // A new link opens a fresh editor with that venue.
-      key={params?.venueId ?? "new"}
+      key={`${params?.venueId ?? "new"}-${published}`}
       initialVenueId={params?.venueId}
       initialUrgent={!!params?.urgent}
       header={
         <PostTicketsPrompt onPress={() => navigation.navigate("PostTickets")} />
       }
-      onSaved={(id) => navigation.navigate("PostDetails", { postId: id })}
+      onSaved={showMyPosts}
     />
   );
 }
