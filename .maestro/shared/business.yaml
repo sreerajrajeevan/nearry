@@ -8,12 +8,9 @@ appId: com.nearry.app
     visible: "Preview"
     timeout: 60000
 - tapOn: "Preview"
-# The buttons open below the bottom edge on a phone, so bring them up first.
-- scrollUntilVisible:
-    element: "Business demo"
-    direction: DOWN
-    visibilityPercentage: 100
-    centerElement: true
+# The buttons open below the bottom edge on a phone, so scroll down first.
+# (scrollUntilVisible with centring cannot finish at the end of a page.)
+- scroll
 - tapOn: "Business demo"
 - extendedWaitUntil:
     visible: "Dashboard.*"
