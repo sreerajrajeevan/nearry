@@ -4,8 +4,11 @@ name: personal-plan-details
 - runFlow: shared/personal.yaml
 - scrollUntilVisible:
     element: ".*Looking for a gym partner.*"
-    # Bring it clear of the tab bar, which covers the bottom of the screen.
-    centerElement: true
+# It can stop partly behind the tab bar, so nudge the page up a little more.
+# (centerElement cannot be used here: Maestro then reports the card missing.)
+- swipe:
+    start: "50%,70%"
+    end: "50%,45%"
 - tapOn: ".*Looking for a gym partner.*"
 - extendedWaitUntil:
     visible: "Back"
