@@ -25,7 +25,7 @@ xcrun simctl install "$udid" "$app"
 # One journey at a time, each with its own time limit, so a slow or stuck one
 # still leaves results. The two tab journeys go first: they matter most.
 failed=0
-limit=$((SECONDS + 2700)) # stop starting journeys after 45 minutes
+limit=$((SECONDS + 3600)) # stop starting journeys after 60 minutes
 dumped=0
 failed_tabs=0
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=180000

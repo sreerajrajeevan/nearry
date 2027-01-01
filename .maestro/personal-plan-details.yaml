@@ -3,9 +3,8 @@ name: personal-plan-details
 ---
 - runFlow: shared/personal.yaml
 - scrollUntilVisible:
-    element: ".*Anyone up for badminton.*"
-    centerElement: true
-- tapOn: ".*Anyone up for badminton.*"
+    element: ".*Looking for a gym partner.*"
+- tapOn: ".*Looking for a gym partner.*"
 - extendedWaitUntil:
     visible: "Back"
     timeout: 15000
