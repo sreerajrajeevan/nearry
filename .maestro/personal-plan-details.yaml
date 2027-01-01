@@ -1,0 +1,21 @@
+appId: com.nearry.app
+name: personal-plan-details
+---
+- runFlow: shared/personal.yaml
+- scrollUntilVisible:
+    element: ".*Looking for a gym partner.*"
+# It can stop partly behind the tab bar, so nudge the page up a little more.
+# (centerElement cannot be used here: Maestro then reports the card missing.)
+- swipe:
+    start: "50%,70%"
+    end: "50%,45%"
+- tapOn: ".*Looking for a gym partner.*"
+- extendedWaitUntil:
+    visible: "Go back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-plan-details
+- tapOn: "Go back"
+- extendedWaitUntil:
+    visible: "Discover.*"
+    timeout: 15000

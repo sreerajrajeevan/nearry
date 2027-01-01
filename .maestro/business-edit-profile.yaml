@@ -1,0 +1,18 @@
+appId: com.nearry.app
+name: business-edit-profile
+---
+- runFlow: shared/business.yaml
+- tapOn: "Business.*"
+- scrollUntilVisible:
+    element: "Edit profile.*"
+    centerElement: true
+- tapOn: "Edit profile.*"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: b-edit-profile
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Business.*"
+    timeout: 15000

@@ -1,0 +1,18 @@
+appId: com.nearry.app
+name: business-players-card
+---
+- runFlow: shared/business.yaml
+- tapOn: "Business.*"
+- scrollUntilVisible:
+    element: "Players-short QR card.*"
+    centerElement: true
+- tapOn: "Players-short QR card.*"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: b-players-card
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Business.*"
+    timeout: 15000

@@ -1,0 +1,18 @@
+appId: com.nearry.app
+name: business-safety
+---
+- runFlow: shared/business.yaml
+- tapOn: "Business.*"
+- scrollUntilVisible:
+    element: "Safety . privacy.*"
+    centerElement: true
+- tapOn: "Safety . privacy.*"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: b-safety
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Business.*"
+    timeout: 15000

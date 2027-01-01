@@ -34,7 +34,6 @@ xcrun simctl spawn "$udid" log stream --level info \
   --predicate 'process == "Nearry"' > "$out/app.log" 2>&1 &
 logger=$!
 
-start=$(date +%s)
 if ! xcrun simctl launch "$udid" "$bundle"; then
   # SpringBoard can still be completing its first boot after bootstatus returns.
   # Retry only a failed launch request, never a crashed/running app.
@@ -48,6 +47,9 @@ if ! xcrun simctl launch "$udid" "$bundle"; then
     exit 1
   fi
 fi
+# Count from when the app is up: on a slow runner the launch request alone can
+# take half a minute.
+start=$(date +%s)
 for t in 5 15 30 60; do
   sleep $(( t - ($(date +%s) - start) > 0 ? t - ($(date +%s) - start) : 0 ))
   xcrun simctl io "$udid" screenshot "$out/after-${t}s.png" >/dev/null
@@ -55,7 +57,10 @@ done
 kill "$logger" 2>/dev/null || true
 
 failed=0
-if ! xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bundle"; then
+# Read the whole list first: with pipefail, "| grep -q" stops reading at the
+# first match, the listing dies of a broken pipe and a running app looks gone.
+running=$(xcrun simctl spawn "$udid" launchctl list)
+if ! grep -q "UIKitApplication:$bundle" <<<"$running"; then
   echo "::error::Nearry is no longer running 30 s after launch (crash on start)."
   failed=1
 fi

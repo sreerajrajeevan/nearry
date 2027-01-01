@@ -1,0 +1,17 @@
+appId: com.nearry.app
+name: business-my-offers
+---
+- runFlow: shared/business.yaml
+- tapOn: "Business.*"
+- scrollUntilVisible:
+    element: "My offers.*"
+- tapOn: "My offers.*"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: b-my-offers
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Business.*"
+    timeout: 15000

@@ -1,0 +1,17 @@
+appId: com.nearry.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Preview"
+    timeout: 60000
+- tapOn: "Preview"
+# The buttons open below the bottom edge on a phone, so scroll down first.
+# (scrollUntilVisible with centring cannot finish at the end of a page.)
+- scroll
+- tapOn: "Business demo"
+- extendedWaitUntil:
+    visible: "Dashboard.*"
+    timeout: 30000
