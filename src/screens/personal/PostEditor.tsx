@@ -240,8 +240,8 @@ export function PostEditor({
   const [ageOpen, setAgeOpen] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [durationOpen, setDurationOpen] = useState(false);
-  const [formError, setFormError] = useState("");
-  const [errorSection, setErrorSection] = useState<number | null>(null);
+  // Set by a tap on Post/Save; from then on the warning follows the form.
+  const [attempted, setAttempted] = useState(false);
   const sectionY = useRef<Record<number, number>>({});
   const scrollRef = useRef<ScrollView>(null);
   const [publishing, setPublishing] = useState(false);
@@ -363,41 +363,22 @@ export function PostEditor({
       setAdvanced(false);
       setGenderPref("any");
       setPhotos([]);
-      setFormError("");
+      setAttempted(false);
     }
     haptic("success");
     onSaved(id);
   };
 
-  // Fixing a field clears the red outline.
-  useEffect(() => {
-    setErrorSection(null);
-  }, [
-    activity,
-    title,
-    description,
-    startsAtDate,
-    venue,
-    cost,
-    costMode,
-    ageMin,
-    ageMax,
-    vacancies,
-  ]);
   const showProblem = (message: string) => {
     const section = planErrorSection(message);
-    setFormError(message);
-    setErrorSection(section);
     const y = sectionY.current[section];
     if (y !== undefined)
       scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
     AccessibilityInfo.announceForAccessibility(message);
   };
-  const handlePublish = async () => {
-    if (publishLock.current) return;
-    setFormError("");
-    setErrorSection(null);
-    // Collect every problem, then point at the first one on the page.
+  /** The first thing on the page still stopping this plan from being saved. */
+  const checkDraft = () => {
+    // Collect every problem, then report the first one on the page.
     const problems: string[] = [];
     const flag = (message: string) => {
       problems.push(message);
@@ -466,11 +447,18 @@ export function PostEditor({
         `Spots cannot be below the ${original.joinedCount} approved participants.`,
       );
     }
-    if (problems.length) {
-      const first = [...problems].sort(
-        (a, b) => planErrorSection(a) - planErrorSection(b),
-      )[0];
-      showProblem(first);
+    const problem = [...problems].sort(
+      (a, b) => planErrorSection(a) - planErrorSection(b),
+    )[0];
+    return { problem, preferences, startsAt, expiresAt, costCents };
+  };
+  const handlePublish = async () => {
+    if (publishLock.current) return;
+    const { problem, preferences, startsAt, expiresAt, costCents } =
+      checkDraft();
+    setAttempted(true);
+    if (problem) {
+      showProblem(problem);
       return;
     }
     if (!startsAt) return;
@@ -600,6 +588,8 @@ export function PostEditor({
       </Screen>
     );
   const days = composerDays();
+  const formError = attempted ? (checkDraft().problem ?? "") : "";
+  const errorSection = formError ? planErrorSection(formError) : null;
   const missing = [
     !activity && "activity",
     title.trim().length < 4 && "title",
@@ -644,7 +634,6 @@ export function PostEditor({
     setTags((current) => [
       ...new Set([...current.filter((t) => t !== previous?.tag), item.tag]),
     ]);
-    setFormError("");
   };
   const chooseDay = (date: Date) => {
     const next = new Date(date);
