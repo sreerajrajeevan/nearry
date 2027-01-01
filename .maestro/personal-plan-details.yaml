@@ -1,0 +1,17 @@
+appId: com.nearry.app
+name: personal-plan-details
+---
+- runFlow: shared/personal.yaml
+- scrollUntilVisible:
+    element: ".*Anyone up for badminton.*"
+    centerElement: true
+- tapOn: ".*Anyone up for badminton.*"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-plan-details
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Discover.*"
+    timeout: 15000

@@ -30,7 +30,12 @@ type Props = NativeStackScreenProps<RootStackParamList, "Welcome">;
 
 export function WelcomeScreen({ navigation }: Props) {
   const { enterDemoMode } = useAuth();
-  const previewAvailable = __DEV__ || Platform.OS !== "ios";
+  // The iPhone walkthrough on GitHub needs the sample-data demo in a release
+  // build. Store builds never set this.
+  const previewAvailable =
+    __DEV__ ||
+    Platform.OS !== "ios" ||
+    process.env.EXPO_PUBLIC_UI_TEST === "true";
   const { width, height } = useWindowDimensions();
   const [panel, setPanel] = useState<"none" | "login" | "demo">("none");
   // The headline's longest line should fit on one line on narrow phones.

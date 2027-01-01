@@ -1,0 +1,21 @@
+appId: com.nearry.app
+name: personal-safety
+---
+- runFlow: shared/personal.yaml
+- tapOn: "Profile.*"
+- extendedWaitUntil:
+    visible: ".*Your space.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Safety . privacy.*"
+    centerElement: true
+- tapOn: "Safety . privacy.*"
+- extendedWaitUntil:
+    visible: ".*Delete my account.*|.*Blocked people.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-safety
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Profile.*"
+    timeout: 15000

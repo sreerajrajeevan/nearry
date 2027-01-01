@@ -1,0 +1,21 @@
+appId: com.nearry.app
+name: personal-notifications
+---
+- runFlow: shared/personal.yaml
+- tapOn: "Profile.*"
+- extendedWaitUntil:
+    visible: ".*Your space.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Notifications.*"
+    centerElement: true
+- tapOn: "Notifications.*"
+- extendedWaitUntil:
+    visible: "Back"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-notifications
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Profile.*"
+    timeout: 15000

@@ -1,0 +1,14 @@
+appId: com.nearry.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Preview"
+    timeout: 60000
+- tapOn: "Preview"
+- tapOn: "Personal demo"
+- extendedWaitUntil:
+    visible: "Discover.*"
+    timeout: 30000

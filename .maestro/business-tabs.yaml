@@ -1,0 +1,15 @@
+appId: com.nearry.app
+name: business-tabs
+---
+- runFlow: shared/business.yaml
+- waitForAnimationToEnd
+- takeScreenshot: b-dashboard
+- tapOn: "Bookings.*"
+- waitForAnimationToEnd
+- takeScreenshot: b-bookings
+- tapOn: "Messages.*"
+- waitForAnimationToEnd
+- takeScreenshot: b-messages
+- tapOn: "Business.*"
+- waitForAnimationToEnd
+- takeScreenshot: b-business

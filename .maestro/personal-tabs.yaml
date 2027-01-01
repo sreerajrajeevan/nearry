@@ -1,0 +1,27 @@
+appId: com.nearry.app
+name: personal-tabs
+---
+- runFlow: shared/personal.yaml
+- waitForAnimationToEnd
+- takeScreenshot: p-discover
+- tapOn: "My plans.*"
+- extendedWaitUntil:
+    visible: ".*Keep track of.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-my-plans
+- tapOn: "Create.*"
+- waitForAnimationToEnd
+- takeScreenshot: p-create
+- tapOn: "Chats.*"
+- extendedWaitUntil:
+    visible: "Search messages"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-chats
+- tapOn: "Profile.*"
+- extendedWaitUntil:
+    visible: ".*Your space.*"
+    timeout: 15000
+- waitForAnimationToEnd
+- takeScreenshot: p-profile
