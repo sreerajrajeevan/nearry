@@ -11,11 +11,11 @@ name: personal-plan-details
     end: "50%,45%"
 - tapOn: ".*Looking for a gym partner.*"
 - extendedWaitUntil:
-    visible: "Back"
+    visible: "Go back"
     timeout: 15000
 - waitForAnimationToEnd
 - takeScreenshot: p-plan-details
-- tapOn: "Back"
+- tapOn: "Go back"
 - extendedWaitUntil:
     visible: "Discover.*"
     timeout: 15000
