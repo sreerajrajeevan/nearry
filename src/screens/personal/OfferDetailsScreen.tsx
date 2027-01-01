@@ -12,7 +12,6 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useReducedMotion } from "../../store/MotionContext";
 import { offerAvailabilityLabel } from "../../utils/offerDiscovery";
 import { useLiveQuery } from "../../hooks/useLiveQuery";
@@ -53,6 +52,7 @@ import {
   offerPayment,
 } from "../../utils/offerPrice";
 import { getOrCreateConversation } from "../../services/chat";
+import { ModalSafeArea } from "../../components/ModalSafeArea";
 
 type Props = NativeStackScreenProps<PersonalStackParamList, "OfferDetails">;
 
@@ -764,7 +764,7 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
         animationType={reducedMotion ? "none" : "fade"}
         onRequestClose={closePoster}
       >
-        <SafeAreaView style={styles.posterViewer}>
+        <ModalSafeArea style={styles.posterViewer}>
           <View style={styles.posterToolbar}>
             <TouchableOpacity
               accessibilityRole="button"
@@ -795,7 +795,7 @@ export function OfferDetailsScreen({ route, navigation }: Props) {
                 onError={() => setPosterFailed(true)}
               />
             ))}
-        </SafeAreaView>
+        </ModalSafeArea>
       </Modal>
     </Screen>
   );

@@ -13,7 +13,6 @@ import {
   Modal,
   RefreshControl,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/EmptyState";
@@ -32,6 +31,7 @@ import { useLiveQuery } from "../../hooks/useLiveQuery";
 import { useReducedMotion } from "../../store/MotionContext";
 import { venueCategory } from "../../utils/discovery";
 import { formatDistance } from "../../utils/format";
+import { ModalSafeArea } from "../../components/ModalSafeArea";
 
 function amenityIcon(name: string): IconName {
   const n = name.toLowerCase();
@@ -404,7 +404,7 @@ export function VenueDetailsScreen({ route, navigation }: VenueDetailsProps) {
         onRequestClose={() => setSelectedPhoto(null)}
         animationType={reduced ? "none" : "fade"}
       >
-        <SafeAreaView style={styles.viewer}>
+        <ModalSafeArea style={styles.viewer}>
           <MotionPressable
             accessibilityRole="button"
             accessibilityLabel="Close photo"
@@ -421,7 +421,7 @@ export function VenueDetailsScreen({ route, navigation }: VenueDetailsProps) {
               resizeMode="contain"
             />
           )}
-        </SafeAreaView>
+        </ModalSafeArea>
       </Modal>
     </Screen>
   );

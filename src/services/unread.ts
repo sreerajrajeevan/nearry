@@ -12,8 +12,8 @@ export async function getUnreadCounts(myId?: string): Promise<UnreadCounts> {
   if (isDemoMode()) {
     const groups = myId ? await listPlanGroups(myId) : [];
     const messages =
-      mockConversations.reduce((n, c) => n + c.unreadCount, 0) +
-      groups.reduce((n, g) => n + (g.unreadCount ?? 0), 0);
+      mockConversations.filter((c) => c.unreadCount > 0).length +
+      groups.filter((g) => g.unreadCount).length;
     const unread = mockNotifications.filter((n) => !n.read);
     return {
       messages,

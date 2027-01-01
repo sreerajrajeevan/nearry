@@ -8968,4 +8968,79 @@ begin
 end $$;
 
 
+-- 00091_unread_chat_count.sql
+-- The Chats badge counts chats with something unread, not every unread message.
+-- Per-chat counts inside the inbox are unchanged.
+create or replace function public.unread_counts() returns jsonb as $$
+declare result jsonb; notices bigint; others bigint; direct_count bigint; group_count bigint;
+begin
+ if not account_active(auth.uid()) then return jsonb_build_object('messages',0,'notifications',0,'other_notifications',0);end if;
+ select count(distinct m.conversation_id) into direct_count from messages m join conversations c on c.id=m.conversation_id
+ left join conversation_reads r on r.conversation_id=c.id and r.user_id=auth.uid()
+ left join conversation_clears d on d.conversation_id=c.id and d.user_id=auth.uid()
+ where (c.user_a=auth.uid() or c.user_b=auth.uid()) and m.sender_id<>auth.uid()
+ and account_active(c.user_a) and account_active(c.user_b) and not users_blocked(c.user_a,c.user_b)
+ and m.created_at>greatest(coalesce(r.last_read_at,'1970-01-01'::timestamptz),coalesce(d.cleared_at,'1970-01-01'::timestamptz));
+ with eligible as materialized(
+ select g.id from plan_groups g where g.post_id in(select id from posts where author_id=auth.uid() union select post_id from join_requests where requester_id=auth.uid() and status='approved') and plan_group_member(g.id,auth.uid())
+ ) select count(distinct m.group_id) into group_count from eligible g join plan_group_messages m on m.group_id=g.id left join plan_group_reads r on r.group_id=g.id and r.user_id=auth.uid() where m.sender_id<>auth.uid() and m.seq>coalesce(r.last_seq,0) and visible_author(m.sender_id) and content_visible('plan_message',m.id);
+ result=jsonb_build_object('messages',direct_count+group_count);
+ select count(distinct case when thread_key is null then id::text else kind||':'||thread_key::text end),
+ count(*) filter(where kind not in ('message','plan_group_message')) into notices,others
+ from notifications where user_id=auth.uid() and read_at is null and notification_allowed(auth.uid(),kind,ref_id);
+ return result||jsonb_build_object('notifications',notices,'other_notifications',others);
+end;
+$$ language plpgsql stable security definer set search_path=public,pg_temp;
+
+
+-- 00092_urgent_alert_titles.sql
+-- The urgent-plan alert is worded for the plan's category, not always
+-- "Players needed". Keep in step with src/utils/urgentLabel.ts.
+create or replace function alert_nearby_players() returns trigger as $$
+declare pt record; v_place text; v_time text; v_min int; v_max int;
+begin
+ if not new.urgent then return new; end if;
+ select * into pt from plan_coordinates(new.id);
+ if pt.lat is null or pt.lng is null then return new; end if;
+ v_place := coalesce(nullif(btrim(new.venue_name), ''), (select name from venues where id = new.venue_id), 'the meeting place');
+ v_time := to_char(new.starts_at at time zone 'Asia/Kolkata', 'FMHH12:MI AM');
+ v_min := coalesce((new.plan_details->>'ageMin')::int, 18);
+ v_max := coalesce((new.plan_details->>'ageMax')::int, 100);
+ insert into notifications(user_id, kind, title, body, ref_id)
+ select c.id, 'nearby_plan', case new.plan_details->>'activity'
+     when 'football' then 'Players needed nearby'
+     when 'cricket' then 'Players needed nearby'
+     when 'badminton' then 'Players needed nearby'
+     when 'tennis' then 'Players needed nearby'
+     when 'cycling' then 'Riders needed nearby'
+     when 'ride' then 'Co-riders needed nearby'
+     else 'People needed nearby' end,
+   '"' || new.title || '" at ' || v_place || ' · ' || v_time || ' · ' || new.vacancies
+   || case when new.vacancies = 1 then ' spot' else ' spots' end || ' · ' || to_char(c.km, 'FM990.0') || ' km',
+   new.id
+ from (
+  select pr.id,
+   km_between(pt.lat, pt.lng, (pr.onboarding_preferences#>>'{area,latitude}')::double precision,
+              (pr.onboarding_preferences#>>'{area,longitude}')::double precision) as km,
+   coalesce((pr.onboarding_preferences->>'radiusKm')::int, 5) as radius
+  from profiles pr
+  where pr.id <> new.author_id and pr.account_type = 'personal'
+   and jsonb_typeof(pr.onboarding_preferences#>'{area,latitude}') = 'number'
+   and jsonb_typeof(pr.onboarding_preferences#>'{area,longitude}') = 'number'
+   and coalesce(pr.notification_settings->>'nearby', 'true') <> 'false'
+   and (new.gender_preference is null or new.gender_preference = 'any' or pr.gender = new.gender_preference)
+   and pr.age between v_min and v_max
+ ) c
+ where c.km <= c.radius
+   and personal_profile_ready(c.id)
+   and not users_blocked(new.author_id, c.id)
+   and (select count(*) from notifications n where n.user_id = c.id and n.kind = 'nearby_plan'
+        and (n.created_at at time zone 'Asia/Kolkata')::date = (now() at time zone 'Asia/Kolkata')::date) < 3
+ order by c.km
+ limit 200;
+ return new;
+end;
+$$ language plpgsql security definer set search_path=public,pg_temp;
+
+
 commit;

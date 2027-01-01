@@ -34,7 +34,9 @@
         "EXPO_PUBLIC_EMAIL_OTP_ENABLED": "true",
         "EXPO_PUBLIC_REVIEWER_LOGIN_ENABLED": "true",
         "EXPO_PUBLIC_SHARE_URL": "https://getnearry.com/open.html",
-        "NEARRY_EMAIL_SENDER_VERIFIED": "true"
+        "NEARRY_EMAIL_SENDER_VERIFIED": "true",
+        "SENTRY_ORG": "nearry",
+        "SENTRY_PROJECT": "nearry-app"
       }
     },
     "play-test": {

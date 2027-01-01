@@ -17,7 +17,7 @@ export const NOTIFICATION_SWITCHES: NotificationSwitch[] = [
   { key: "bookings", label: "Bookings", hint: "New, confirmed and cancelled" },
   {
     key: "nearby",
-    label: "Nearby players needed",
+    label: "Urgent plans nearby",
     hint: "When a plan near your area is short of people",
   },
 ];

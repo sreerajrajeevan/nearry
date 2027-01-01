@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { pickLibraryImage } from "./imageLibrary";
 import { assertLive } from "./demoGuard";
 import { getSupabase, isDemoMode } from "./supabase";
 import { toChatMessage, type ChatMessage, type DbMessage } from "./mappers";
@@ -171,7 +172,7 @@ export async function pickChatPhoto(
   const picked =
     source === "camera"
       ? await ImagePicker.launchCameraAsync(options)
-      : await ImagePicker.launchImageLibraryAsync(options);
+      : await pickLibraryImage(options);
   if (picked.canceled || !picked.assets?.[0]) return null;
   const asset = picked.assets[0];
   const size = fitWithin(asset.width, asset.height);

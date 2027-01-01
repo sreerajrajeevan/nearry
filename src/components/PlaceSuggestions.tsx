@@ -206,12 +206,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.sm,
   },
+  // Google's text-credit limits: 12 to 16pt, #1F1F1F or #5E5E5E.
   googleAttribution: {
-    fontSize: 14,
+    fontSize: 12,
     ...weight("400"),
     fontStyle: "normal",
     letterSpacing: 0,
-    color: "#1F1F1F",
+    color: "#5E5E5E",
     paddingVertical: 4,
   },
   link: { ...typography.caption, color: colors.accent, paddingVertical: 4 },

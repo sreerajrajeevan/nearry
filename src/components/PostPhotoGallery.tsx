@@ -9,7 +9,6 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { listPostPhotos } from "../services/postPhotos";
 import { useLiveQuery } from "../hooks/useLiveQuery";
 import { useReducedMotion } from "../store/MotionContext";
@@ -17,6 +16,7 @@ import { colors, typography } from "../theme";
 import { MotionPressable } from "./Motion";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { ModalSafeArea } from "./ModalSafeArea";
 
 export function PostPhotoGallery({
   postId,
@@ -117,7 +117,7 @@ export function PostPhotoGallery({
         animationType={reduced ? "none" : "fade"}
         onRequestClose={() => setSelected(null)}
       >
-        <SafeAreaView style={styles.viewer}>
+        <ModalSafeArea style={styles.viewer}>
           <MotionPressable
             accessibilityRole="button"
             accessibilityLabel="Close post photo"
@@ -151,7 +151,7 @@ export function PostPhotoGallery({
                 onError={() => setFailed((prev) => [...prev, selected])}
               />
             ))}
-        </SafeAreaView>
+        </ModalSafeArea>
       </Modal>
     </View>
   );

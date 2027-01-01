@@ -1,4 +1,5 @@
 import { DeclineRequestButton } from "../../components/DeclineRequestButton";
+import { urgentLabel } from "../../utils/urgentLabel";
 import { assertLive } from "../../services/demoGuard";
 import { Alert } from "../../services/appAlert";
 import { PlanDetailsSkeleton } from "../../components/Skeletons";
@@ -61,7 +62,6 @@ import { NeedPost } from "../../services/mappers";
 import { JoinRequest } from "../../services/mappers";
 import { formatWhen, formatTime } from "../../utils/format";
 
-import { GoogleMapsCredit } from "../../components/PlaceSuggestions";
 import { Icon } from "../../components/Icon";
 import { MotionPressable } from "../../components/Motion";
 import { PlanCover } from "../../components/PlanCover";
@@ -361,7 +361,10 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
             <Text style={styles.category}>{postCategory(post)}</Text>
             <View style={styles.badges}>
               {post.urgent && flow.accepting && (
-                <Badge label="Players needed" tone="red" />
+                <Badge
+                  label={urgentLabel(post.planDetails?.activity)}
+                  tone="red"
+                />
               )}
               <Badge
                 label={spotsBadge}
@@ -414,6 +417,12 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
             {!!locationName && (
               <Text style={styles.tileLink}>Directions ›</Text>
             )}
+            {/* Google requires this credit with its place data. */}
+            {post.location?.source === "google" && (
+              <Text numberOfLines={1} style={styles.googleCredit}>
+                Google Maps
+              </Text>
+            )}
           </MotionPressable>
           <View style={styles.tile}>
             <Icon name="users" size={18} color={colors.amberDeep} />
@@ -446,7 +455,6 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
             )}
           </View>
         </View>
-        {post.location?.source === "google" && <GoogleMapsCredit />}
         {!!detailChips.length && (
           <View style={styles.chips}>
             {detailChips.map((chip) => (
@@ -981,6 +989,12 @@ const styles = StyleSheet.create({
   },
   tileValue: { ...typography.body, color: colors.ink, ...weight("800") },
   tileMeta: { ...typography.caption, color: colors.textDim },
+  googleCredit: {
+    fontSize: 12,
+    fontWeight: "400",
+    color: "#5E5E5E",
+    marginTop: 6,
+  },
   tileLink: {
     ...typography.caption,
     color: colors.amberDeep,

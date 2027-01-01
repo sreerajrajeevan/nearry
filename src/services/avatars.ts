@@ -1,7 +1,7 @@
 import { createSignInFetch } from "./signInTransport";
 import { assertLive } from "./demoGuard";
 import { Image } from "react-native";
-import * as ImagePicker from "expo-image-picker";
+import { pickLibraryImage } from "./imageLibrary";
 import { IMAGE_SIZES, shrinkToFit } from "../utils/imageSizes";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as Crypto from "expo-crypto";
@@ -13,7 +13,7 @@ const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 /** Pick the original photo; useAvatarPicker provides Nearry's circular crop editor. */
 export async function pickAvatar(): Promise<string | null> {
   // The system picker grants access to the selected photo without broad library permission.
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await pickLibraryImage({
     mediaTypes: ["images"],
     allowsEditing: false,
     quality: 1,

@@ -233,7 +233,7 @@ export function ChatListScreen({ navigation }: Props) {
   const visibleRequests = requests.filter((r) =>
     matches(r.requesterName, r.postTitle, r.postVenueName),
   );
-  const oldUnread = olderChats.reduce((sum, c) => sum + c.unreadCount, 0);
+  const oldUnread = olderChats.filter((c) => c.unreadCount > 0).length;
   const tabs: { key: TabKey; label: string }[] = [
     { key: "all", label: "All" },
     ...(personal ? [{ key: "plans" as const, label: "Plans" }] : []),

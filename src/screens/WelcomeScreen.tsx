@@ -262,6 +262,7 @@ function PanelButton({
   return (
     <MotionPressable
       accessibilityRole="button"
+      accessibilityLabel={title}
       onPress={onPress}
       style={styles.panelButton}
     >

@@ -1,4 +1,6 @@
 import { test, before, after } from "node:test";
+import { PLAN_ACTIVITIES } from "../src/utils/planComposer";
+import { urgentLabel } from "../src/utils/urgentLabel";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
@@ -6005,7 +6007,10 @@ async function urgentPlan(
     opts.urgent ?? true,
     opts.autoAccept ?? false,
     opts.gender ?? null,
-    JSON.stringify(opts.ageMin ? { ageMin: opts.ageMin } : {}),
+    JSON.stringify({
+      activity: "football",
+      ...(opts.ageMin ? { ageMin: opts.ageMin } : {}),
+    }),
   ];
   const place = opts.venueId
     ? { cols: "venue_id", vals: "$8", params: [opts.venueId] }
@@ -8757,4 +8762,36 @@ test("ticket text filter rejects prohibited listing text and request notes", asy
     db.query("insert into ticket_requests(note) values ('child porn')"),
     refused,
   );
+});
+
+test("the Chats badge counts unread chats, not unread messages", async () => {
+  const f = await chatFixture();
+  const count = async () =>
+    Number(
+      (
+        await asUser(f.member, (tx) =>
+          tx.query("select unread_counts() counts"),
+        )
+      ).rows[0].counts.messages,
+    );
+  const before = await count();
+  for (const body of ["One", "Two", "Three"]) await f.send(f.owner, body);
+  assert.equal(await count(), before + 1);
+  assert.equal(Number((await f.inbox(f.member)).unread_count), 3);
+});
+
+test("the urgent alert title matches the plan's category", async () => {
+  const titles = await db.query(
+    "select pg_get_functiondef('alert_nearby_players()'::regprocedure) def",
+  );
+  const def = (titles.rows[0] as { def: string }).def;
+  for (const { id } of PLAN_ACTIVITIES) {
+    const expected = `${urgentLabel(id)} nearby`;
+    if (urgentLabel(id) === "People needed")
+      assert.ok(
+        def.includes(`else '${expected}' end`) && !def.includes(`when '${id}'`),
+        id,
+      );
+    else assert.ok(def.includes(`when '${id}' then '${expected}'`), id);
+  }
 });
