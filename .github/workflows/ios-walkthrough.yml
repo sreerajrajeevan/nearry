@@ -15,8 +15,9 @@ concurrency:
 jobs:
   ios-walkthrough:
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-15-intel
-    timeout-minutes: 90
+    # Apple Silicon: the Intel Mac was too slow to finish the walkthrough.
+    runs-on: macos-15
+    timeout-minutes: 120
     env:
       CI: 1
       EXPO_NO_TELEMETRY: 1

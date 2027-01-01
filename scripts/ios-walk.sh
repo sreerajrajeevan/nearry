@@ -22,19 +22,34 @@ xcrun simctl boot "$udid" || true
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$app"
 
+# One journey at a time, each with its own time limit, so a slow or stuck one
+# still leaves results. The two tab journeys go first: they matter most.
 failed=0
-(cd "$out" && maestro --device "$udid" test "$flows" \
-  --format junit --output report.xml --debug-output debug) || failed=1
-
-# One GitHub annotation per journey, readable without downloading anything.
-python3 - "$out/report.xml" <<'PY'
-import sys, xml.etree.ElementTree as ET
-for case in ET.parse(sys.argv[1]).iter("testcase"):
-    bad = case.find("failure")
-    if bad is None:
-        print(f"::notice::PASS {case.get('name')}")
-    else:
-        text = " ".join((bad.text or bad.get("message") or "failed").split())
-        print(f"::error::FAIL {case.get('name')}: {text[:400]}")
-PY
+limit=$((SECONDS + 2700)) # stop starting journeys after 45 minutes
+dumped=0
+first="$flows/personal-tabs.yaml $flows/business-tabs.yaml"
+rest=$(ls "$flows"/*.yaml | grep -v -- '-tabs.yaml$')
+for flow in $first $rest; do
+  name=$(basename "$flow" .yaml)
+  if [ "$SECONDS" -ge "$limit" ]; then
+    echo "::warning::NOT RUN $name: out of time"
+    failed=1
+    continue
+  fi
+  if (cd "$out" && perl -e 'alarm shift; exec @ARGV' 420 \
+    maestro --device "$udid" test "$flow" --debug-output "debug/$name" >"$name.log" 2>&1); then
+    echo "::notice::PASS $name"
+    continue
+  fi
+  failed=1
+  echo "::error::FAIL $name: $(grep -iE 'failed|assert|error|exception' "$out/$name.log" | head -3 | tr '\n' ' ' | cut -c1-400)"
+  xcrun simctl io "$udid" screenshot "$out/$name-failed.png" >/dev/null || true
+  # What was on screen, readable in the job log (for the first two failures).
+  if [ "$dumped" -lt 2 ]; then
+    dumped=$((dumped + 1))
+    echo "---- on screen after $name ----"
+    perl -e 'alarm shift; exec @ARGV' 120 maestro --device "$udid" hierarchy 2>/dev/null |
+      grep -E '"(text|accessibilityText|value|title)" *: *"[^"]' | sort -u | head -60 || true
+  fi
+done
 exit $failed
