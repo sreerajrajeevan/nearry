@@ -1,4 +1,5 @@
 import { DeclineRequestButton } from "../../components/DeclineRequestButton";
+import { urgentLabel } from "../../utils/urgentLabel";
 import { assertLive } from "../../services/demoGuard";
 import { Alert } from "../../services/appAlert";
 import { PlanDetailsSkeleton } from "../../components/Skeletons";
@@ -361,7 +362,10 @@ export function PostDetailsScreen({ route, navigation }: PostDetailsProps) {
             <Text style={styles.category}>{postCategory(post)}</Text>
             <View style={styles.badges}>
               {post.urgent && flow.accepting && (
-                <Badge label="Players needed" tone="red" />
+                <Badge
+                  label={urgentLabel(post.planDetails?.activity)}
+                  tone="red"
+                />
               )}
               <Badge
                 label={spotsBadge}

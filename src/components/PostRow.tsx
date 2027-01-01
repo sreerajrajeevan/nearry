@@ -1,4 +1,5 @@
 import { CardLocation } from "./CardLocation";
+import { urgentLabel } from "../utils/urgentLabel";
 import { useCardDistance } from "../store/CardDistanceContext";
 import type { DistanceOrigin } from "../utils/cardDistance";
 import React, { useState } from "react";
@@ -80,7 +81,7 @@ function PostRowView({
     ];
   const badge = status.accepting
     ? post.urgent
-      ? "Players needed"
+      ? urgentLabel(post.planDetails?.activity)
       : post.spotsLeft === 1
         ? "Last spot"
         : `${post.spotsLeft} spots left`

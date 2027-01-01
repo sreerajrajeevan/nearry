@@ -74,7 +74,7 @@ test("settings list the four switches in order; businesses only see two", async 
       "Messages",
       "Plan requests and updates",
       "Bookings",
-      "Nearby players needed",
+      "Urgent plans nearby",
     ],
   );
   assert.deepEqual(

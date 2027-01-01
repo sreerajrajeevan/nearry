@@ -1,4 +1,5 @@
 import { haptic } from "../../services/haptics";
+import { urgentLabel } from "../../utils/urgentLabel";
 import {
   hasPostMeetingPlace,
   requiredMeetingPlaceMessage,
@@ -1102,13 +1103,15 @@ export function PostEditor({
               {canUrgent && (
                 <View style={styles.switchRow}>
                   <View style={styles.switchText}>
-                    <Text style={styles.label}>Players needed now</Text>
+                    <Text style={styles.label}>
+                      {urgentLabel(activity)} now
+                    </Text>
                     <Text style={styles.switchHint}>
                       Alert people nearby who turned this on.
                     </Text>
                   </View>
                   <Switch
-                    accessibilityLabel="Players needed now — alert people nearby"
+                    accessibilityLabel={`${urgentLabel(activity)} now — alert people nearby`}
                     value={urgent}
                     onValueChange={setUrgent}
                     disabled={publishing}
