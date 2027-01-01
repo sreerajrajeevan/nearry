@@ -119,7 +119,7 @@ export function TicketDetailsScreen({ route, navigation }: Props) {
   const mine = ticket.myRequest;
 
   return (
-    <Screen scroll style={styles.page}>
+    <Screen scroll keyboard style={styles.page}>
       <BackButton onPress={() => navigation.goBack()} />
       <View style={styles.hero}>
         <View style={styles.kind}>

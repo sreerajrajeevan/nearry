@@ -1,4 +1,9 @@
-import React, { useEffect, useRef, useSyncExternalStore } from "react";
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   AccessibilityInfo,
   findNodeHandle,
@@ -12,23 +17,32 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { appAlerts } from "../services/appAlert";
+import { appAlertHosts, appAlerts } from "../services/appAlert";
 import { useReducedMotion } from "../store/MotionContext";
 import { colors, typography, weight } from "../theme";
 import { Icon } from "./Icon";
 import { MotionPressable } from "./Motion";
 
-/** Mounted once outside navigation so account changes cannot hide their own notice. */
+/** Mounted outside navigation so account changes cannot hide their own notice,
+ * and again inside any popup that raises alerts. */
 export function AppAlertHost() {
   const current = useSyncExternalStore(
     appAlerts.subscribe,
     appAlerts.getSnapshot,
     appAlerts.getSnapshot,
   );
+  const [host] = useState(() => Symbol("alert-host"));
+  useEffect(() => appAlertHosts.add(host), [host]);
+  const active =
+    useSyncExternalStore(
+      appAlertHosts.subscribe,
+      appAlertHosts.top,
+      appAlertHosts.top,
+    ) === host;
   const reducedMotion = useReducedMotion();
   const titleRef = useRef<View>(null);
   useEffect(() => {
-    if (!current) return;
+    if (!current || !active) return;
     Keyboard.dismiss();
     // Also refocus when the next queued dialog replaces an already open one.
     const timer = setTimeout(
@@ -42,9 +56,9 @@ export function AppAlertHost() {
       reducedMotion ? 50 : 300,
     );
     return () => clearTimeout(timer);
-  }, [current?.id, reducedMotion]);
+  }, [current?.id, active, reducedMotion]);
 
-  if (!current) return null;
+  if (!current || !active) return null;
   const destructive = current.buttons.some(
     (button) => button.style === "destructive",
   );

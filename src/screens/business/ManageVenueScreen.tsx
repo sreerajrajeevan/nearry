@@ -156,8 +156,11 @@ export function ManageVenueScreen() {
     );
 
   return (
-    <Screen>
-      <ScrollView showsVerticalScrollIndicator={false}>
+    <Screen keyboard>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <BackButton onPress={() => navigation.goBack()} />
         <PageHeading
           compact
