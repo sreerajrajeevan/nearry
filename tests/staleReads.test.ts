@@ -94,3 +94,38 @@ test("coming back to the app resends a read that was left hanging", async () => 
   const waited = Date.now() - started;
   assert.ok(waited >= 2_000 && waited < 4_000, `resent after ${waited} ms`);
 });
+
+test("a read the database cancelled for running too long is tried once more", async () => {
+  let calls = 0;
+  const request = createSignInFetch(base, (async () =>
+    ++calls === 1
+      ? new Response(
+          '{"code":"57014","message":"canceling statement due to statement timeout"}',
+          { status: 500 },
+        )
+      : new Response("[]")) as typeof fetch);
+  const response = await request(`${base}/rest/v1/rpc/discover_posts`, {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+});
+
+test("other server errors on reads keep their body and are not retried", async () => {
+  let calls = 0;
+  const request = createSignInFetch(base, (async () => {
+    calls++;
+    return new Response(
+      '{"code":"P0001","message":"Choose valid discovery filters"}',
+      { status: 500 },
+    );
+  }) as typeof fetch);
+  const response = await request(`${base}/rest/v1/rpc/discover_posts`, {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(response.status, 500);
+  assert.match(await response.text(), /Choose valid discovery filters/);
+  assert.equal(calls, 1);
+});

@@ -174,10 +174,27 @@ export function createSignInFetch(
       const watched = safeRead && replayable && staleReadMs > 0;
       const send = () => (watched ? attempt(false) : sendOnce());
       let response = await (watched ? attempt(true) : sendOnce());
-      if (safeRead && replayable && TRANSIENT_GATEWAY.has(response.status)) {
+      // A read the database cancelled for running too long (57014, during a
+      // brief server stall) is worth one more try, like a gateway error.
+      let cancelledRead = false;
+      if (safeRead && replayable && response.status === 500) {
+        const text = await response.text();
+        cancelledRead = text.includes('"57014"');
+        if (!cancelledRead)
+          response = new Response(text, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          });
+      }
+      if (
+        safeRead &&
+        replayable &&
+        (cancelledRead || TRANSIENT_GATEWAY.has(response.status))
+      ) {
         // Read and release the failed body before retrying. Both attempts and
         // this short backoff share the original deadline (not 20s each).
-        await response.text();
+        if (!cancelledRead) await response.text();
         await new Promise<void>((resolve, reject) => {
           const cancelled = () => {
             clearTimeout(retryTimer);
