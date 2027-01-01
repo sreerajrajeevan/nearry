@@ -89,7 +89,11 @@ export function PlanGroupScreen({ route, navigation }: Props) {
   const leaveTarget = useRef<{ id: string; hostId: string } | null>(null);
   const focused = useRef(false),
     generation = useRef(0),
-    currentRoom = useRef(roomKey);
+    currentRoom = useRef(roomKey),
+    lastLoadAt = useRef(0),
+    loading = useRef(false),
+    loadAgain = useRef(false),
+    markedRead = useRef<string | null>(null);
   currentRoom.current = roomKey;
   const messagesRef = useRef(messages);
   messagesRef.current = messages;
@@ -107,6 +111,7 @@ export function PlanGroupScreen({ route, navigation }: Props) {
     setDetails(false);
     setState("loading");
     leaveTarget.current = null;
+    markedRead.current = null;
   }, [roomKey]);
   useEffect(() => {
     const show = Keyboard.addListener(
@@ -124,6 +129,7 @@ export function PlanGroupScreen({ route, navigation }: Props) {
   }, []);
   const load = useCallback(async () => {
     if (currentRoom.current !== roomKey) return;
+    lastLoadAt.current = Date.now();
     const ticket = ++generation.current;
     try {
       const pageSize = refreshWindow(messagesRef.current.length);
@@ -168,8 +174,13 @@ export function PlanGroupScreen({ route, navigation }: Props) {
       setHasOlder((before) => (keptOlder ? before : full));
       setState("ready");
       setError("");
-      if (page.length && stick.current)
-        void markPlanGroupRead(next.id, myId, page[page.length - 1]).catch(
+      // Only when something newer arrived: every refresh used to send it.
+      const newest = page[page.length - 1];
+      if (newest && stick.current && markedRead.current !== newest.id)
+        void markPlanGroupRead(next.id, myId, newest).then(
+          () => {
+            if (currentRoom.current === roomKey) markedRead.current = newest.id;
+          },
           () => {},
         );
     } catch (e) {
@@ -187,21 +198,41 @@ export function PlanGroupScreen({ route, navigation }: Props) {
       }
     }
   }, [roomKey]);
+  // Live updates often arrive in bursts (several messages, a join): one
+  // refresh runs at a time and at most one more follows it.
+  const refresh = useCallback(() => {
+    if (loading.current) {
+      loadAgain.current = true;
+      return;
+    }
+    loading.current = true;
+    void load().finally(() => {
+      loading.current = false;
+      if (loadAgain.current) {
+        loadAgain.current = false;
+        refreshRef.current();
+      }
+    });
+  }, [load]);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
       setNow(Date.now());
-      void load();
+      refresh();
       const app = AppState.addEventListener("change", (state) => {
         if (state === "active") {
           setNow(Date.now());
-          void load();
+          refresh();
         }
       });
+      // A safety net for missed live updates; skipped when the chat has
+      // just refreshed anyway.
       const timer = setInterval(() => {
         if (AppState.currentState === "active") {
           setNow(Date.now());
-          void load();
+          if (Date.now() - lastLoadAt.current >= 25_000) refresh();
         }
       }, 30000);
       return () => {
@@ -210,7 +241,7 @@ export function PlanGroupScreen({ route, navigation }: Props) {
         app.remove();
         clearInterval(timer);
       };
-    }, [load]),
+    }, [refresh]),
   );
   useFocusEffect(
     useCallback(() => {
@@ -218,14 +249,14 @@ export function PlanGroupScreen({ route, navigation }: Props) {
       const stopActive = setActiveChat(group.id);
       const stop = subscribeToPlanGroup(
         group.id,
-        () => void load(),
+        () => refresh(),
         group.postId,
       );
       return () => {
         stopActive();
         stop();
       };
-    }, [group?.id, load]),
+    }, [group?.id, refresh]),
   );
   const outbox = useChatOutbox(roomKey);
   const deliver = (id: string) => {

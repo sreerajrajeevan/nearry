@@ -104,6 +104,27 @@ export function ConversationScreen({ route, navigation }: Props) {
   const generation = useRef(0);
   const visit = useRef(0);
   const room = useRef("");
+  // Mark read only for a message newer than the last one marked: scrolling
+  // used to send it for every change of the visible messages.
+  const marked = useRef<{ room: string; at: string } | null>(null);
+  const markRead = (message: {
+    conversationId: string;
+    id: string;
+    createdAt: string;
+  }) => {
+    const last = marked.current;
+    if (
+      last &&
+      last.room === message.conversationId &&
+      message.createdAt <= last.at
+    )
+      return;
+    marked.current = { room: message.conversationId, at: message.createdAt };
+    void markConversationRead(message.conversationId, message.id).catch(() => {
+      // Let the next look try again.
+      if (marked.current?.at === message.createdAt) marked.current = last;
+    });
+  };
   room.current = `${conversationId}:${myId}`;
   const stickToBottom = useRef(true);
   const isForeground = () =>
@@ -187,8 +208,7 @@ export function ConversationScreen({ route, navigation }: Props) {
       if (room.current !== target || visit.current !== targetVisit) return;
       ++generation.current;
       setMessages((prev) => mergeMessages(prev, [msg]));
-      if (focused.current)
-        void markConversationRead(conversationId, msg.id).catch(() => {});
+      if (focused.current) markRead(msg);
     });
   };
   const onSend = () => {
@@ -283,8 +303,7 @@ export function ConversationScreen({ route, navigation }: Props) {
             : [],
         )
         .at(-1);
-      if (last && focused.current && isForeground())
-        void markConversationRead(last.conversationId, last.id).catch(() => {});
+      if (last && focused.current && isForeground()) markRead(last);
     },
   ).current;
 
