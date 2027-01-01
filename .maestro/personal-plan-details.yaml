@@ -4,6 +4,8 @@ name: personal-plan-details
 - runFlow: shared/personal.yaml
 - scrollUntilVisible:
     element: ".*Looking for a gym partner.*"
+    # Bring it clear of the tab bar, which covers the bottom of the screen.
+    centerElement: true
 - tapOn: ".*Looking for a gym partner.*"
 - extendedWaitUntil:
     visible: "Back"
