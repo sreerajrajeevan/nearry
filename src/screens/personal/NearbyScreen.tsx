@@ -761,7 +761,12 @@ export function NearbyScreen() {
         distanceOrigin={hintOrigin}
         onPress={() => navigation.navigate("PostDetails", { postId: post.id })}
       />
-      {adAfter(ads, "nearby", index) && <FeedAd unitId={ads.unitId} />}
+      {adAfter(
+        ads,
+        "nearby",
+        index,
+        cursor ? undefined : visiblePosts.length,
+      ) && <FeedAd unitId={ads.unitId} />}
     </EnterView>
   );
 

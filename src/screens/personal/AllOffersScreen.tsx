@@ -102,7 +102,12 @@ export function AllOffersScreen({
                 navigation.navigate("OfferDetails", { offerId: o.id })
               }
             />
-            {adAfter(ads, "offers", index) && <FeedAd unitId={ads.unitId} />}
+            {adAfter(
+              ads,
+              "offers",
+              index,
+              pages.cursor ? undefined : pages.items.length,
+            ) && <FeedAd unitId={ads.unitId} />}
           </EnterView>
         )}
         ListFooterComponent={

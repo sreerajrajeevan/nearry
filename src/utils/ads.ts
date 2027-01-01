@@ -42,16 +42,26 @@ export function adsFor(
   return accountType === "business" ? ADS_OFF : settings;
 }
 
-/** An ad card goes after every Nth card (never before the first N). */
+/** Fewer cards than this and a list shows no ad at all. */
+export const MIN_CARDS_FOR_AD = 3;
+
+/**
+ * An ad card goes after every Nth card (never before the first N). A list
+ * that is complete (`total` given: nothing more to load) but shorter than
+ * N still gets one ad, after its last card, once it has a few cards.
+ */
 export function adAfter(
   settings: AdSettings,
   placement: AdPlacement,
   index: number,
+  total?: number,
 ): boolean {
+  if (!settings.enabled || !settings[placement] || index < 0) return false;
+  if ((index + 1) % settings.everyN === 0) return true;
   return (
-    settings.enabled &&
-    settings[placement] &&
-    index >= 0 &&
-    (index + 1) % settings.everyN === 0
+    total !== undefined &&
+    total >= MIN_CARDS_FOR_AD &&
+    total < settings.everyN &&
+    index === total - 1
   );
 }
