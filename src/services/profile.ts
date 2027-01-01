@@ -1,3 +1,4 @@
+import { createLookupCache } from "../utils/lookupCache";
 import { assertLive } from "./demoGuard";
 import { getSupabase, isDemoMode } from "./supabase";
 
@@ -41,17 +42,26 @@ export async function publicAvatars(
   const result = new Map<string, string>();
   const supabase = getSupabase();
   if (isDemoMode() || !supabase) return result;
-  const ids = [...new Set(userIds)];
-  for (let start = 0; start < ids.length; start += 100) {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("id, avatar_url")
-      .in("id", ids.slice(start, start + 100));
-    if (error) throw new Error(error.message);
-    for (const row of data ?? [])
-      if (row.avatar_url) result.set(row.id, row.avatar_url);
-  }
-  return result;
+  return avatarCache.getMany(userIds, async (ids) => {
+    const found = new Map<string, string>();
+    for (let start = 0; start < ids.length; start += 100) {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, avatar_url")
+        .in("id", ids.slice(start, start + 100));
+      if (error) throw new Error(error.message);
+      for (const row of data ?? [])
+        if (row.avatar_url) found.set(row.id, row.avatar_url);
+    }
+    return found;
+  });
+}
+
+// People's pictures, remembered briefly so every list refresh does not ask
+// again. Your own change clears yours at once.
+const avatarCache = createLookupCache<string>(3 * 60_000);
+export function forgetAvatar(userId?: string) {
+  avatarCache.forget(userId);
 }
 
 export type ProfilePatch = {
@@ -91,6 +101,7 @@ export async function updateProfile(
     .from("profiles")
     .update(dbPatch)
     .eq("id", userId);
+  if (patch.avatarUrl !== undefined) forgetAvatar(userId);
   if (error) throw new Error(error.message);
 }
 

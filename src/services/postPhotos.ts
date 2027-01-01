@@ -1,3 +1,4 @@
+import { createLookupCache } from "../utils/lookupCache";
 import { assertLive } from "./demoGuard";
 import { getSupabase, isDemoMode } from "./supabase";
 
@@ -30,19 +31,29 @@ export async function postPhotoCovers(
     }
     return covers;
   }
-  // Keep requests below URL limits when a host has a large post history.
-  for (let start = 0; start < postIds.length; start += 100) {
-    const { data, error } = await getSupabase()!
-      .from("post_photos")
-      .select("post_id, photo_url, sort_order")
-      .in("post_id", postIds.slice(start, start + 100))
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    for (const row of data ?? [])
-      if (!covers.has(row.post_id)) covers.set(row.post_id, row.photo_url);
-  }
-  return covers;
+  return coverCache.getMany(postIds, async (ids) => {
+    const found = new Map<string, string>();
+    // Keep requests below URL limits when a host has a large post history.
+    for (let start = 0; start < ids.length; start += 100) {
+      const { data, error } = await getSupabase()!
+        .from("post_photos")
+        .select("post_id, photo_url, sort_order")
+        .in("post_id", ids.slice(start, start + 100))
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (error) throw new Error(error.message);
+      for (const row of data ?? [])
+        if (!found.has(row.post_id)) found.set(row.post_id, row.photo_url);
+    }
+    return found;
+  });
+}
+
+// Cover photos rarely change; lists refresh every minute. Any photo change
+// made here clears them so the host sees their edit at once.
+const coverCache = createLookupCache<string>(3 * 60_000);
+export function forgetPostCovers() {
+  coverCache.forget();
 }
 
 export async function addPostPhoto(
@@ -73,6 +84,7 @@ export async function addPostPhoto(
     photo_url: photoUrl,
     sort_order: sortOrder,
   });
+  forgetPostCovers();
   if (error) throw new Error(error.message);
 }
 
@@ -90,6 +102,7 @@ export async function deletePostPhoto(id: string): Promise<void> {
     .from("post_photos")
     .delete()
     .eq("id", id);
+  forgetPostCovers();
   if (error) throw new Error(error.message);
 }
 
@@ -128,6 +141,7 @@ export async function savePhotoSelection(
   upload: (uri: string) => Promise<string>,
 ): Promise<{ photos: EditablePostPhoto[]; error: string }> {
   assertLive("change photos");
+  forgetPostCovers();
   const next = photos.map((photo) => ({ ...photo }));
   try {
     if (next.length > MAX_POST_PHOTOS)
