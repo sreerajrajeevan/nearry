@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAppAlertQueue } from "../src/services/appAlert";
+import {
+  createAlertHostStack,
+  createAppAlertQueue,
+} from "../src/services/appAlert";
 
 test("notices queued before the host mounts remain available in order", () => {
   const queue = createAppAlertQueue();
@@ -119,4 +122,16 @@ test("a demo-blocked action shows one 'You're in the demo' prompt with sign-up",
   assert.equal(left, 1);
   assert.equal(q.getSnapshot(), null);
   setLeaveDemoHandler(null);
+});
+
+test("only the newest alert host draws, so a popup can show its own alerts", () => {
+  const hosts = createAlertHostStack();
+  const root = Symbol("root");
+  const sheet = Symbol("sheet");
+  hosts.add(root);
+  assert.equal(hosts.top(), root);
+  const removeSheet = hosts.add(sheet);
+  assert.equal(hosts.top(), sheet);
+  removeSheet();
+  assert.equal(hosts.top(), root);
 });

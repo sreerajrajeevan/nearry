@@ -83,6 +83,32 @@ export function createAppAlertQueue() {
   };
 }
 
+/** iOS cannot show a second Modal from behind an open one, so a popup that
+ * raises alerts mounts its own host inside itself. The newest host draws. */
+export function createAlertHostStack() {
+  let hosts: symbol[] = [];
+  const listeners = new Set<() => void>();
+  const emit = () => listeners.forEach((listener) => listener());
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    top: () => hosts[hosts.length - 1] ?? null,
+    add(host: symbol) {
+      hosts = [...hosts, host];
+      emit();
+      return () => {
+        hosts = hosts.filter((h) => h !== host);
+        emit();
+      };
+    },
+  };
+}
+
+export const appAlertHosts = createAlertHostStack();
 export const appAlerts = createAppAlertQueue();
 // Explicit imports replace native Alert; the platform's Alert implementation is never patched.
 export const Alert = { alert: appAlerts.alert };

@@ -183,6 +183,7 @@ export function LocationSheet({
                 { paddingBottom: Math.max(insets.bottom, 16) + 8 },
               ]}
               keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
             >
               <Input
                 clearable

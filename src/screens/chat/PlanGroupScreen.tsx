@@ -25,6 +25,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { PersonalStackParamList } from "../../navigation/types";
 import { useAuth } from "../../store/AuthContext";
 import { Alert } from "../../services/appAlert";
+import { AppAlertHost } from "../../components/AppAlertHost";
 import {
   getPlanGroup,
   leavePlanGroup,
@@ -701,6 +702,8 @@ export function PlanGroupScreen({ route, navigation }: Props) {
               </Pressable>
             </Pressable>
           </KeyboardAvoidingView>
+          {/* Block and leave confirmations must open above this sheet. */}
+          {details && <AppAlertHost />}
         </Modal>
       </SafeAreaView>
     </KeyboardAvoidingView>
