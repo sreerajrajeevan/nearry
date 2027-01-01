@@ -8787,7 +8787,11 @@ test("the urgent alert title matches the plan's category", async () => {
   const def = (titles.rows[0] as { def: string }).def;
   for (const { id } of PLAN_ACTIVITIES) {
     const expected = `${urgentLabel(id)} nearby`;
-    if (id === "other") assert.ok(def.includes(`else '${expected}' end`), id);
+    if (urgentLabel(id) === "People needed")
+      assert.ok(
+        def.includes(`else '${expected}' end`) && !def.includes(`when '${id}'`),
+        id,
+      );
     else assert.ok(def.includes(`when '${id}' then '${expected}'`), id);
   }
 });

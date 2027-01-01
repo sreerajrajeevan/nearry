@@ -6,14 +6,8 @@ const NEEDED: Partial<Record<NonNullable<PlanDetails["activity"]>, string>> = {
   cricket: "Players needed",
   badminton: "Players needed",
   tennis: "Players needed",
-  gym: "Gym partner needed",
-  running: "Running partner needed",
   cycling: "Riders needed",
   ride: "Co-riders needed",
-  coffee: "Coffee company needed",
-  food: "Food company needed",
-  movies: "Movie company needed",
-  walk: "Walking company needed",
 };
 /** What an urgent plan is short of, worded for its category. */
 export const urgentLabel = (activity?: PlanDetails["activity"]) =>

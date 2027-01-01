@@ -9012,14 +9012,8 @@ begin
      when 'cricket' then 'Players needed nearby'
      when 'badminton' then 'Players needed nearby'
      when 'tennis' then 'Players needed nearby'
-     when 'gym' then 'Gym partner needed nearby'
-     when 'running' then 'Running partner needed nearby'
      when 'cycling' then 'Riders needed nearby'
      when 'ride' then 'Co-riders needed nearby'
-     when 'coffee' then 'Coffee company needed nearby'
-     when 'food' then 'Food company needed nearby'
-     when 'movies' then 'Movie company needed nearby'
-     when 'walk' then 'Walking company needed nearby'
      else 'People needed nearby' end,
    '"' || new.title || '" at ' || v_place || ' · ' || v_time || ' · ' || new.vacancies
    || case when new.vacancies = 1 then ' spot' else ' spots' end || ' · ' || to_char(c.km, 'FM990.0') || ' km',
