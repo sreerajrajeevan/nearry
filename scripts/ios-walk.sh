@@ -27,6 +27,8 @@ xcrun simctl install "$udid" "$app"
 failed=0
 limit=$((SECONDS + 2700)) # stop starting journeys after 45 minutes
 dumped=0
+failed_tabs=0
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=180000
 first="$flows/personal-tabs.yaml $flows/business-tabs.yaml"
 rest=$(ls "$flows"/*.yaml | grep -v -- '-tabs.yaml$')
 for flow in $first $rest; do
@@ -42,14 +44,34 @@ for flow in $first $rest; do
     continue
   fi
   failed=1
+  case "$name" in *-tabs) failed_tabs=$((failed_tabs + 1)) ;; esac
   echo "::error::FAIL $name: $(grep -iE 'failed|assert|error|exception' "$out/$name.log" | head -3 | tr '\n' ' ' | cut -c1-400)"
   xcrun simctl io "$udid" screenshot "$out/$name-failed.png" >/dev/null || true
-  # What was on screen, readable in the job log (for the first two failures).
+  # Artifacts are not always at hand, so put what happened in the job log too
+  # (first two failures): the Maestro output, a small screenshot, crash reports.
   if [ "$dumped" -lt 2 ]; then
     dumped=$((dumped + 1))
-    echo "---- on screen after $name ----"
-    perl -e 'alarm shift; exec @ARGV' 120 maestro --device "$udid" hierarchy 2>/dev/null |
-      grep -E '"(text|accessibilityText|value|title)" *: *"[^"]' | sort -u | head -60 || true
+    echo "---- maestro output for $name ----"
+    tail -40 "$out/$name.log" || true
+    if sips -Z 640 -s format jpeg -s formatOptions 40 "$out/$name-failed.png" \
+      --out "$out/$name-small.jpg" >/dev/null 2>&1; then
+      echo "---- screenshot $name (base64 jpeg) ----"
+      base64 -i "$out/$name-small.jpg" | fold -w 200
+      echo "---- end screenshot $name ----"
+    fi
+    echo "---- app errors and crash reports after $name ----"
+    xcrun simctl spawn "$udid" log show --last 8m --style compact \
+      --predicate 'process == "Nearry" AND messageType >= 16' 2>/dev/null |
+      tail -30 || true
+    for report in "$HOME"/Library/Logs/DiagnosticReports/Nearry*; do
+      [ -f "$report" ] && head -60 "$report"
+    done
+  fi
+  # Every journey starts by entering the demo. If neither tab journey got in,
+  # the others would only repeat the same failure for 45 minutes.
+  if [ "$name" = business-tabs ] && [ "$failed_tabs" -eq 2 ]; then
+    echo "::warning::Stopped early: neither tab journey got into the demo"
+    break
   fi
 done
 exit $failed
