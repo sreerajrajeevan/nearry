@@ -247,6 +247,8 @@ export function PostEditor({
   // Only ask what fits the activity: no skill level for a movie, no booking for a walk.
   const asksLevel = planAsksLevel(activity);
   const bookingLabel = planBookingLabel(activity);
+  // Editing has no category step, so later steps move up by one.
+  const hiddenSections = postId && activity !== "ride" ? 1 : 0;
 
   useEffect(() => {
     if (!postId) return;
@@ -697,72 +699,80 @@ export function PostEditor({
           </View>
         </View>
         {!postId && header}
-        <PlanSection
-          number={1}
-          error={errorSection === 1 ? formError : ""}
-          onY={(y) => (sectionY.current[1] = y)}
-          title="What are you planning?"
-        >
-          <View
-            style={styles.activities}
-            accessibilityRole="radiogroup"
-            accessibilityLabel="Plan activity"
+        {/* The category is fixed once posted: changing it would change the
+            whole plan. Only a ride keeps its bike or car choice. */}
+        {(!postId || activity === "ride") && (
+          <PlanSection
+            number={1}
+            error={errorSection === 1 ? formError : ""}
+            onY={(y) => (sectionY.current[1] = y)}
+            title={postId ? "Your ride" : "What are you planning?"}
           >
-            {PLAN_ACTIVITIES.map((item) => (
-              <TouchableOpacity
-                key={item.id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: activity === item.id }}
-                aria-checked={activity === item.id}
-                accessibilityLabel={item.label}
-                disabled={publishing}
-                onPress={() => chooseActivity(item)}
-                style={[
-                  styles.activity,
-                  activity === item.id && styles.activitySelected,
-                ]}
+            {!postId && (
+              <View
+                style={styles.activities}
+                accessibilityRole="radiogroup"
+                accessibilityLabel="Plan activity"
               >
-                <View style={styles.activityArt}>
-                  {item.art ? (
-                    <ActivityArt artwork={item.art} size={50} />
-                  ) : (
-                    <View style={styles.activityIcon}>
-                      <Icon
-                        name={("icon" in item ? item.icon : "plus") as IconName}
-                        size={22}
-                        color={colors.amberDeep}
-                      />
+                {PLAN_ACTIVITIES.map((item) => (
+                  <TouchableOpacity
+                    key={item.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: activity === item.id }}
+                    aria-checked={activity === item.id}
+                    accessibilityLabel={item.label}
+                    disabled={publishing}
+                    onPress={() => chooseActivity(item)}
+                    style={[
+                      styles.activity,
+                      activity === item.id && styles.activitySelected,
+                    ]}
+                  >
+                    <View style={styles.activityArt}>
+                      {item.art ? (
+                        <ActivityArt artwork={item.art} size={50} />
+                      ) : (
+                        <View style={styles.activityIcon}>
+                          <Icon
+                            name={
+                              ("icon" in item ? item.icon : "plus") as IconName
+                            }
+                            size={22}
+                            color={colors.amberDeep}
+                          />
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
-                <Text
-                  style={[
-                    styles.activityText,
-                    activity === item.id && styles.activityTextOn,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {item.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {activity === "ride" && (
-            <Choices
-              label="Ride type"
-              value={rideMode}
-              onChange={(v) => setRideMode(v as typeof rideMode)}
-              items={[
-                { value: "any", label: "Either" },
-                { value: "bike", label: "Bike" },
-                { value: "car", label: "Car" },
-              ]}
-              disabled={publishing}
-            />
-          )}
-        </PlanSection>
+                    <Text
+                      style={[
+                        styles.activityText,
+                        activity === item.id && styles.activityTextOn,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+            {activity === "ride" && (
+              <Choices
+                label="Ride type"
+                value={rideMode}
+                onChange={(v) => setRideMode(v as typeof rideMode)}
+                items={[
+                  { value: "any", label: "Either" },
+                  { value: "bike", label: "Bike" },
+                  { value: "car", label: "Car" },
+                ]}
+                disabled={publishing}
+              />
+            )}
+          </PlanSection>
+        )}
         <PlanSection
-          number={2}
+          number={2 - hiddenSections}
           error={errorSection === 2 ? formError : ""}
           onY={(y) => (sectionY.current[2] = y)}
           title="Give it a title"
@@ -806,7 +816,7 @@ export function PostEditor({
           />
         </PlanSection>
         <PlanSection
-          number={3}
+          number={3 - hiddenSections}
           error={errorSection === 3 ? formError : ""}
           onY={(y) => (sectionY.current[3] = y)}
           title="When"
@@ -897,7 +907,7 @@ export function PostEditor({
           )}
         </PlanSection>
         <PlanSection
-          number={4}
+          number={4 - hiddenSections}
           error={errorSection === 4 ? formError : ""}
           onY={(y) => (sectionY.current[4] = y)}
           title="Where"
@@ -937,7 +947,7 @@ export function PostEditor({
           )}
         </PlanSection>
         <PlanSection
-          number={5}
+          number={5 - hiddenSections}
           error={errorSection === 5 ? formError : ""}
           onY={(y) => (sectionY.current[5] = y)}
           title="Who can join"
@@ -1144,7 +1154,7 @@ export function PostEditor({
           )}
         </PlanSection>
         <PlanSection
-          number={6}
+          number={6 - hiddenSections}
           error={errorSection === 6 ? formError : ""}
           onY={(y) => (sectionY.current[6] = y)}
           title="Cost"
@@ -1188,7 +1198,7 @@ export function PostEditor({
           </Text>
         </PlanSection>
         <PlanSection
-          number={7}
+          number={7 - hiddenSections}
           error={errorSection === 7 ? formError : ""}
           onY={(y) => (sectionY.current[7] = y)}
           title="A little peace of mind"
@@ -1284,7 +1294,7 @@ export function PostEditor({
           )}
         </PlanSection>
         <PlanSection
-          number={8}
+          number={8 - hiddenSections}
           error={errorSection === 8 ? formError : ""}
           onY={(y) => (sectionY.current[8] = y)}
           title="A quick preview"
