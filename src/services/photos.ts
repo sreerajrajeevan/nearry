@@ -1,6 +1,6 @@
 import { assertLive } from "./demoGuard";
 import * as DocumentPicker from "expo-document-picker";
-import * as ImagePicker from "expo-image-picker";
+import { pickLibraryImage } from "./imageLibrary";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import { withDeadline } from "../utils/deadline";
@@ -61,7 +61,7 @@ export async function pickPhoto(
 ): Promise<string | null> {
   // The system picker grants access to the chosen item. Do not require broad
   // library permission or await a permission prompt before a web user gesture.
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await pickLibraryImage({
     mediaTypes: ["images"],
     allowsEditing: options.allowsEditing ?? true,
     quality: 0.8,

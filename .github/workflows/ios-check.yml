@@ -31,6 +31,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Test iPhone photo representation fallbacks
+        run: |
+          xcrun swiftc -parse-as-library plugins/ios/ImageDataFallback.swift \
+            tests/ios/ImageDataFallbackTests.swift -o "$RUNNER_TEMP/photo-import-tests"
+          "$RUNNER_TEMP/photo-import-tests"
       - run: python3 -m pip install --break-system-packages pillow && python3 assets/generate_icons.py
       - name: Generate the iPhone project
         run: npx expo prebuild --platform ios --no-install

@@ -49,6 +49,9 @@ module.exports = ({ config }) => {
       "@react-native-community/datetimepicker",
       // Plans around you: Bluetooth permissions only when the feature is on.
       "./plugins/withNearbyBle",
+      // Retry readable representations of the selected iPhone photo before
+      // failing when Photos cannot provide its first advertised JPEG/HEIC.
+      "./plugins/withIosImagePickerFallback",
       // Uploads source maps for readable crash traces. Only with a Sentry
       // token: without one the upload step would fail the build. Crash
       // reporting itself works either way (the SDK is autolinked).

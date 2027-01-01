@@ -1,0 +1,45 @@
+  func loadImageDataRepresentation() async throws -> Data {
+    // Nearry image import fallback: keep original bytes, then try other
+    // representations and finally a decoded image from the SAME selected item.
+    let identifiers = self.registeredTypeIdentifiers()
+      .compactMap { UTType($0) }
+      .filter { $0.conforms(to: .image) }
+      .map { $0.identifier } + [UTType.image.identifier]
+    do {
+      return try await nearryLoadImageData(
+        identifiers: identifiers,
+        loadData: { identifier in
+          try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Data, Error>) in
+            self.loadDataRepresentation(forTypeIdentifier: identifier) { data, error in
+              if let data {
+                continuation.resume(returning: data)
+              } else {
+                continuation.resume(throwing: FailedToReadImageException().causedBy(error))
+              }
+            }
+          }
+        },
+        isReadable: { UIImage(data: $0) != nil },
+        loadDecodedImage: {
+          guard self.canLoadObject(ofClass: UIImage.self),
+            let image = try await self.loadObject(ofClass: UIImage.self) as? UIImage else {
+            throw FailedToReadImageException()
+          }
+          let format = UIGraphicsImageRendererFormat()
+          format.scale = image.scale
+          format.opaque = false
+          let normalized = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+          }
+          guard let data = normalized.pngData() else {
+            throw FailedToReadImageException()
+          }
+          // PNG avoids a second lossy JPEG encoding and preserves transparency.
+          // Existing crop/upload code still normalizes the final upload.
+          return data
+        }
+      )
+    } catch {
+      throw FailedToReadImageException().causedBy(error)
+    }
+  }

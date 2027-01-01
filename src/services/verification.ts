@@ -7,6 +7,7 @@ import {
 import { Platform } from "react-native";
 import { proofImageType } from "../utils/proofImage";
 import * as ImagePicker from "expo-image-picker";
+import { pickLibraryImage } from "./imageLibrary";
 import * as FileSystem from "expo-file-system/legacy";
 import { getSupabase, isDemoMode, isSupabaseConfigured } from "./supabase";
 
@@ -41,7 +42,7 @@ function base64ToBytes(b64: string): Uint8Array {
 
 export async function pickVerificationProof(): Promise<ImagePicker.ImagePickerAsset | null> {
   assertLive("submit verification");
-  const result = await ImagePicker.launchImageLibraryAsync({
+  const result = await pickLibraryImage({
     mediaTypes: ["images"],
     quality: 0.7,
   });
