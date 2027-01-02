@@ -8,6 +8,12 @@ out="$2"
 bundle="com.nearry.app"
 mkdir -p "$out"
 
+# Timestamped progress lines, so a slow runner shows which stage took the time.
+t0=$(date +%s)
+stage() { echo "[$(( $(date +%s) - t0 ))s] $*"; }
+# Runs a command with a time limit (macOS has no `timeout`).
+limit() { local secs=$1; shift; perl -e 'alarm shift; exec @ARGV' "$secs" "$@"; }
+
 # The newest available iPhone simulator.
 udid=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
@@ -22,24 +28,40 @@ for runtime in reversed(ios):
 sys.exit("No iPhone simulator found")
 ')
 echo "Simulator: $(xcrun simctl list devices | grep "$udid" | head -1)"
+stage "Booting the Simulator"
 xcrun simctl boot "$udid" || true
-xcrun simctl bootstatus "$udid" -b
+# A GitHub Mac sometimes never finishes the first boot. Give it 12 minutes,
+# then erase and try once more, so the check fails clearly instead of hanging.
+if ! limit 720 xcrun simctl bootstatus "$udid" -b; then
+  stage "Simulator did not finish booting; erasing and retrying once"
+  xcrun simctl shutdown "$udid" || true
+  limit 120 xcrun simctl erase "$udid" || true
+  xcrun simctl boot "$udid" || true
+  if ! limit 720 xcrun simctl bootstatus "$udid" -b; then
+    echo "::error::The iPhone Simulator did not start on this runner (not an app problem). Re-run the check."
+    exit 1
+  fi
+fi
+stage "Simulator booted"
 
 # Xcode signs this simulator-only app locally (identity "-") and supplies its
 # application identity for Keychain. No Apple certificate or private key is used.
 codesign -d --entitlements :- "$app" > "$out/simulator-entitlements.plist" 2>/dev/null
-xcrun simctl install "$udid" "$app"
+stage "Installing Nearry"
+limit 300 xcrun simctl install "$udid" "$app"
+stage "Installed"
 # Everything the app prints, to catch fatal JavaScript errors.
 xcrun simctl spawn "$udid" log stream --level info \
   --predicate 'process == "Nearry"' > "$out/app.log" 2>&1 &
 logger=$!
 
+stage "Launching Nearry"
 start=$(date +%s)
-if ! xcrun simctl launch "$udid" "$bundle"; then
+if ! limit 120 xcrun simctl launch "$udid" "$bundle"; then
   # SpringBoard can still be completing its first boot after bootstatus returns.
   # Retry only a failed launch request, never a crashed/running app.
   sleep 15
-  if ! xcrun simctl launch "$udid" "$bundle"; then
+  if ! limit 120 xcrun simctl launch "$udid" "$bundle"; then
     xcrun simctl spawn "$udid" log show --last 5m --style compact \
       --predicate 'process == "SpringBoard" OR process == "amfid" OR process == "runningboardd"' \
       > "$out/launch-system.log" 2>&1 || true
@@ -50,14 +72,15 @@ if ! xcrun simctl launch "$udid" "$bundle"; then
 fi
 for t in 5 15 30 60; do
   sleep $(( t - ($(date +%s) - start) > 0 ? t - ($(date +%s) - start) : 0 ))
-  xcrun simctl io "$udid" screenshot "$out/after-${t}s.png" >/dev/null
+  limit 60 xcrun simctl io "$udid" screenshot "$out/after-${t}s.png" >/dev/null
 done
 kill "$logger" 2>/dev/null || true
+stage "Screenshots taken; checking the app"
 
 failed=0
 # Read the whole list first: piping it into `grep -q` stops reading early,
 # and with pipefail the resulting broken pipe looked like a crash.
-running=$(xcrun simctl spawn "$udid" launchctl list || true)
+running=$(limit 60 xcrun simctl spawn "$udid" launchctl list || true)
 if ! grep -q "UIKitApplication:$bundle" <<<"$running"; then
   echo "::error::Nearry is no longer running 30 s after launch (crash on start)."
   failed=1
@@ -80,5 +103,6 @@ if [ -n "$reports" ]; then
   echo "::error::iOS wrote a crash report for Nearry (attached)."
   failed=1
 fi
-xcrun simctl shutdown "$udid" || true
+limit 120 xcrun simctl shutdown "$udid" || true
+stage "Done"
 exit $failed
