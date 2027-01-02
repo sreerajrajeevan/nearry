@@ -55,6 +55,22 @@ export function noteAppState(state: string) {
  * again at once instead of letting the screen wait out the full deadline.
  */
 const RESUME_GRACE_MS = 2_500;
+
+/** A typical request taking longer than this means a slow connection. */
+export const SLOW_REQUEST_MS = 2_500;
+/**
+ * Slow when the middle of the recent request times is above SLOW_REQUEST_MS
+ * (needs a few samples). On a slow connection requests get twice the time
+ * and slow reads are left to finish instead of being resent.
+ */
+export function connectionIsSlow(
+  samples: readonly number[],
+  slowMs = SLOW_REQUEST_MS,
+): boolean {
+  if (samples.length < 3) return false;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] > slowMs;
+}
 /** Bound backend reads/writes so a stalled connection cannot leave buttons busy forever. */
 export function createSignInFetch(
   baseUrl: string,
@@ -63,18 +79,29 @@ export function createSignInFetch(
   // A read normally answers in well under a second. One still silent after
   // this long is stuck on a dead connection: try it once more, fresh.
   staleReadMs = timeoutMs >= 15_000 ? 7_000 : 0,
+  slowMs = SLOW_REQUEST_MS,
 ): typeof fetch {
   const origin = new URL(baseUrl).origin;
+  // How long the last few requests took, to notice a slow connection.
+  const recent: number[] = [];
+  const sample = (ms: number) => {
+    recent.push(ms);
+    if (recent.length > 8) recent.shift();
+  };
   const send: typeof fetch = async (input, init) => {
     const address = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,
     );
     if (address.origin !== origin) return fetcher(input, init);
-    const deadlineMs = address.pathname.startsWith("/storage/v1/")
+    const slow = connectionIsSlow(recent, slowMs);
+    const baseDeadline = address.pathname.startsWith("/storage/v1/")
       ? timeoutMs * 3
       : address.pathname.endsWith("/logout")
         ? Math.min(timeoutMs, 5_000)
         : timeoutMs;
+    const deadlineMs = slow ? baseDeadline * 2 : baseDeadline;
+    const startedAt = Date.now(),
+      resumesAtStart = resumes;
     const controller = new AbortController();
     const method = (
       init?.method ??
@@ -111,6 +138,7 @@ export function createSignInFetch(
           expire();
         }, deadlineMs);
       const expire = () => {
+        sample(deadlineMs);
         reportBackendFailure("timeout");
         // Reject first: a fetch abort may otherwise obscure the useful timeout message.
         reject(
@@ -171,7 +199,8 @@ export function createSignInFetch(
           },
         );
       };
-      const watched = safeRead && replayable && staleReadMs > 0;
+      // On a slow connection a quiet read is usually just slow: let it finish.
+      const watched = safeRead && replayable && staleReadMs > 0 && !slow;
       const send = () => (watched ? attempt(false) : sendOnce());
       let response = await (watched ? attempt(true) : sendOnce());
       // A read the database cancelled for running too long (57014, during a
@@ -220,6 +249,12 @@ export function createSignInFetch(
       )
         ? await response.arrayBuffer()
         : await response.text();
+      // Time for the whole answer, only when the app stayed in front.
+      if (
+        address.pathname.startsWith("/rest/v1/") &&
+        resumes === resumesAtStart
+      )
+        sample(Date.now() - startedAt);
       return new Response(
         [204, 205, 304].includes(response.status) ? null : body,
         {
