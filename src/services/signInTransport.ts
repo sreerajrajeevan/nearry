@@ -3,7 +3,7 @@ import { reportBackendFailure } from "./diagnostics";
 // POST is also used for RPC reads. Only these audited, side-effect-free
 // functions can be replayed; never infer safety from an arbitrary RPC name.
 // Each one below is a plain SELECT declared `stable` in supabase/migrations.
-const READ_RPCS = new Set([
+export const READ_RPCS = new Set([
   "get_my_profile",
   "activity_requests",
   "host_request_page",
@@ -11,6 +11,22 @@ const READ_RPCS = new Set([
   "discover_posts",
   "discover_offers",
   "plans_for_day",
+  // Also asked for on most screens; each is a stable, read-only SELECT
+  // (checked against the migrations by tests/readRpcs.test.ts).
+  "unread_with_warning",
+  "nearby_venues_with_distance",
+  "list_nearby_tickets",
+  "get_notification_preferences",
+  "is_personal_selfie_checked",
+  "is_personal_profile_verified",
+  "list_plan_attendees",
+  "list_my_conversations",
+  "list_my_plan_groups",
+  "list_my_ticket_activity",
+  "get_plan_group",
+  "notification_cards",
+  "get_ad_settings",
+  "get_app_release_config",
 ]);
 const TRANSIENT_GATEWAY = new Set([502, 503, 504]);
 
@@ -20,31 +36,72 @@ const TRANSIENT_GATEWAY = new Set([502, 503, 504]);
 // counts toward a deadline.
 let foreground = true;
 let resumes = 0;
+const resumeListeners = new Set<() => void>();
 /** Feed React Native AppState changes in (wired up in App.tsx). */
 export function noteAppState(state: string) {
   if (state === "background") foreground = false;
   else if (state === "active") {
-    if (!foreground) resumes++;
+    const wasAway = !foreground;
     foreground = true;
+    if (wasAway) {
+      resumes++;
+      resumeListeners.forEach((listener) => listener());
+    }
   }
+}
+/**
+ * A read that has not answered this long after the app comes back to the
+ * front is on a connection the phone froze while the app was away: send it
+ * again at once instead of letting the screen wait out the full deadline.
+ */
+const RESUME_GRACE_MS = 2_500;
+
+/** A typical request taking longer than this means a slow connection. */
+export const SLOW_REQUEST_MS = 2_500;
+/**
+ * Slow when the middle of the recent request times is above SLOW_REQUEST_MS
+ * (needs a few samples). On a slow connection requests get twice the time
+ * and slow reads are left to finish instead of being resent.
+ */
+export function connectionIsSlow(
+  samples: readonly number[],
+  slowMs = SLOW_REQUEST_MS,
+): boolean {
+  if (samples.length < 3) return false;
+  const sorted = [...samples].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] > slowMs;
 }
 /** Bound backend reads/writes so a stalled connection cannot leave buttons busy forever. */
 export function createSignInFetch(
   baseUrl: string,
   fetcher: typeof fetch = (...args) => fetch(...args),
   timeoutMs = 20_000,
+  // A read normally answers in well under a second. One still silent after
+  // this long is stuck on a dead connection: try it once more, fresh.
+  staleReadMs = timeoutMs >= 15_000 ? 7_000 : 0,
+  slowMs = SLOW_REQUEST_MS,
 ): typeof fetch {
   const origin = new URL(baseUrl).origin;
+  // How long the last few requests took, to notice a slow connection.
+  const recent: number[] = [];
+  const sample = (ms: number) => {
+    recent.push(ms);
+    if (recent.length > 8) recent.shift();
+  };
   const send: typeof fetch = async (input, init) => {
     const address = new URL(
       typeof input === "string" || input instanceof URL ? input : input.url,
     );
     if (address.origin !== origin) return fetcher(input, init);
-    const deadlineMs = address.pathname.startsWith("/storage/v1/")
+    const slow = connectionIsSlow(recent, slowMs);
+    const baseDeadline = address.pathname.startsWith("/storage/v1/")
       ? timeoutMs * 3
       : address.pathname.endsWith("/logout")
         ? Math.min(timeoutMs, 5_000)
         : timeoutMs;
+    const deadlineMs = slow ? baseDeadline * 2 : baseDeadline;
+    const startedAt = Date.now(),
+      resumesAtStart = resumes;
     const controller = new AbortController();
     const method = (
       init?.method ??
@@ -81,6 +138,7 @@ export function createSignInFetch(
           expire();
         }, deadlineMs);
       const expire = () => {
+        sample(deadlineMs);
         reportBackendFailure("timeout");
         // Reject first: a fetch abort may otherwise obscure the useful timeout message.
         reject(
@@ -93,20 +151,79 @@ export function createSignInFetch(
       timer = arm(resumes);
     });
     const request = (async () => {
-      const send = () => {
+      const fresh = () =>
+        typeof Request !== "undefined" && input instanceof Request
+          ? input.clone()
+          : input;
+      const sendOnce = () => {
         if (controller.signal.aborted) throw new Error("Request cancelled.");
-        return fetcher(
-          typeof Request !== "undefined" && input instanceof Request
-            ? input.clone()
-            : input,
-          { ...init, signal: controller.signal },
+        return fetcher(fresh(), { ...init, signal: controller.signal });
+      };
+      // Reads that can be replayed get their own attempt, abandoned and sent
+      // again once if it goes silent (see staleReadMs and RESUME_GRACE_MS).
+      const attempt = (retry: boolean): Promise<Response> => {
+        // The fresh try is left to the overall deadline.
+        if (!retry) return Promise.resolve().then(sendOnce);
+        if (controller.signal.aborted)
+          return Promise.reject(new Error("Request cancelled."));
+        const own = new AbortController();
+        const stop = () => own.abort();
+        controller.signal.addEventListener("abort", stop, { once: true });
+        let staleTimer: ReturnType<typeof setTimeout> | undefined;
+        let stale = false;
+        const watch = (ms: number) => {
+          clearTimeout(staleTimer);
+          staleTimer = setTimeout(() => {
+            if (!foreground) return watch(ms);
+            stale = true;
+            own.abort();
+          }, ms);
+        };
+        const resumed = () => watch(RESUME_GRACE_MS);
+        watch(staleReadMs);
+        resumeListeners.add(resumed);
+        const settle = () => {
+          clearTimeout(staleTimer);
+          resumeListeners.delete(resumed);
+          controller.signal.removeEventListener("abort", stop);
+        };
+        return fetcher(fresh(), { ...init, signal: own.signal }).then(
+          (response) => {
+            settle();
+            return response;
+          },
+          (error) => {
+            settle();
+            if (stale && !controller.signal.aborted) return attempt(false);
+            throw error;
+          },
         );
       };
-      let response = await send();
-      if (safeRead && replayable && TRANSIENT_GATEWAY.has(response.status)) {
+      // On a slow connection a quiet read is usually just slow: let it finish.
+      const watched = safeRead && replayable && staleReadMs > 0 && !slow;
+      const send = () => (watched ? attempt(false) : sendOnce());
+      let response = await (watched ? attempt(true) : sendOnce());
+      // A read the database cancelled for running too long (57014, during a
+      // brief server stall) is worth one more try, like a gateway error.
+      let cancelledRead = false;
+      if (safeRead && replayable && response.status === 500) {
+        const text = await response.text();
+        cancelledRead = text.includes('"57014"');
+        if (!cancelledRead)
+          response = new Response(text, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: response.headers,
+          });
+      }
+      if (
+        safeRead &&
+        replayable &&
+        (cancelledRead || TRANSIENT_GATEWAY.has(response.status))
+      ) {
         // Read and release the failed body before retrying. Both attempts and
         // this short backoff share the original deadline (not 20s each).
-        await response.text();
+        if (!cancelledRead) await response.text();
         await new Promise<void>((resolve, reject) => {
           const cancelled = () => {
             clearTimeout(retryTimer);
@@ -132,6 +249,12 @@ export function createSignInFetch(
       )
         ? await response.arrayBuffer()
         : await response.text();
+      // Time for the whole answer, only when the app stayed in front.
+      if (
+        address.pathname.startsWith("/rest/v1/") &&
+        resumes === resumesAtStart
+      )
+        sample(Date.now() - startedAt);
       return new Response(
         [204, 205, 304].includes(response.status) ? null : body,
         {

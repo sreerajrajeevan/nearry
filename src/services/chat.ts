@@ -1,10 +1,21 @@
 import { Cursor, Page } from "../utils/pagination";
 import { assertLive } from "./demoGuard";
 import { demoUserBlocked, conversationSafety } from "./safety";
-import { getSupabase, isSupabaseConfigured, isDemoMode } from "./supabase";
+import {
+  getSupabase,
+  isSupabaseConfigured,
+  isDemoMode,
+  isBusinessDemo,
+} from "./supabase";
 import { notifyUnreadChanged } from "./unreadEvents";
 import { multiplexSubscribe } from "./realtime";
-import { mockConversations, mockMessages } from "../data/mock";
+import {
+  DEMO_BUSINESS_ID,
+  businessDemoConversations,
+  mockBookings,
+  mockConversations,
+  mockMessages,
+} from "../data/mock";
 import {
   ChatMessage,
   Conversation,
@@ -75,7 +86,11 @@ export async function getOrCreateConversation(
 export async function listConversations(): Promise<Conversation[]> {
   // Return snapshots, as the live RPC does, so read/sent mutations refresh lists.
   if (useMock())
-    return mockConversations
+    return (
+      isBusinessDemo()
+        ? businessDemoConversations(mockConversations, mockBookings)
+        : mockConversations
+    )
       .filter(
         (c) =>
           !demoUserBlocked(c.otherUserId) &&
@@ -137,7 +152,12 @@ export async function listMessages(
           m.conversationId === conversationId &&
           !demoClears.get(conversationId)?.has(m.id),
       )
-      .map((m) => ({ ...m, mine: m.senderId === myId }));
+      .map((m) => ({
+        ...m,
+        mine:
+          m.senderId === myId ||
+          (isBusinessDemo() && m.senderId === DEMO_BUSINESS_ID),
+      }));
   }
   const supabase = getSupabase()!;
   const { data, error } = await supabase

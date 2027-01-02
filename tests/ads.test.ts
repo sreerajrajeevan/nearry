@@ -38,3 +38,20 @@ test("one ad after every Nth card, only where switched on", () => {
   assert.equal(adAfter(ADS_OFF, "nearby", 6), false);
   assert.equal(adAfter(on, "nearby", -1), false);
 });
+
+test("a short, complete list still shows one ad after its last card", () => {
+  const slots = (total?: number) =>
+    Array.from({ length: total ?? 5 }, (_, i) => i).filter((i) =>
+      adAfter(on, "nearby", i, total),
+    );
+  assert.deepEqual(slots(5), [4]);
+  assert.deepEqual(slots(3), [2]);
+  // Too short: no ad.
+  assert.deepEqual(slots(2), []);
+  // More may load (total unknown): wait for the Nth card.
+  assert.deepEqual(slots(undefined), []);
+  // Long enough: only the regular slots.
+  assert.deepEqual(slots(on.everyN), [on.everyN - 1]);
+  assert.deepEqual(slots(9), [6]);
+  assert.equal(adAfter(ADS_OFF, "nearby", 4, 5), false);
+});

@@ -46,6 +46,12 @@ import type { OnboardingPreferences } from "../utils/onboarding";
 import { AccountChoiceStore } from "../services/accountChoice";
 import { clearScreenCache } from "../utils/screenCache";
 import { forgetHomeFeed } from "../services/homeFeedCache";
+import {
+  forgetSavedProfile,
+  readSavedProfile,
+  saveProfile,
+} from "../services/profileCache";
+import { isConnectionFailure } from "../utils/savedProfile";
 configureAuthStorage(authStorage);
 const accountChoices = new AccountChoiceStore(AsyncStorage);
 
@@ -143,6 +149,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cachedFor.current = cacheAccount;
     clearScreenCache();
   }
+  // Remember the latest profile so the next launch can open without waiting.
+  useEffect(() => {
+    if (!demoMode && profile && session?.user.id === profile.id)
+      void saveProfile(profile);
+  }, [profile, session?.user.id, demoMode]);
   // Mirrors intendedRole for the auth callback (which closes over first render).
   const intendedRoleRef = useRef<AccountType>("personal");
   // True only for a fresh SIGNED_IN, not session restore / token refresh.
@@ -181,10 +192,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const alreadyLoaded = profileRef.current?.id === next.user.id;
+    // Opened with the profile saved on this phone: the app shows at once and
+    // the fresh profile replaces it when it arrives. A slow or lost
+    // connection then leaves the app usable instead of stuck loading. It is
+    // read alongside the server request, so a good connection loses nothing.
+    let fromSaved = false;
+    let savedRead: Promise<Profile | null> = Promise.resolve(null);
     if (!alreadyLoaded) {
       profileRef.current = null;
       setProfile(null);
       setProfileLoading(true);
+      if (!freshLoginRef.current)
+        savedRead = readSavedProfile(next.user.id, (p) =>
+          p.accountType === "business"
+            ? p.onboardingCompleted
+            : personalProfileReady(p),
+        );
     }
     try {
       const readProfile = async () => {
@@ -226,6 +249,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!job) {
         job = load();
         if (!alreadyLoaded) initialProfiles.current.set(next.user.id, job);
+      }
+      // Use the saved profile unless the fresh one arrives first.
+      const quick = await Promise.race([
+        savedRead,
+        job.then(
+          () => null,
+          () => savedRead,
+        ),
+      ]);
+      if (
+        quick &&
+        !profileRef.current &&
+        mounted.current &&
+        version.current.current(ticket) &&
+        !demoRef.current
+      ) {
+        fromSaved = true;
+        profileRef.current = quick;
+        setProfile(quick);
+        setProfileLoading(false);
+        setBootstrapping(false);
       }
       let saved: Profile;
       try {
@@ -270,11 +314,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (e) {
       if (mounted.current && version.current.current(ticket)) {
-        if (!alreadyLoaded) {
+        // Keep the saved profile through a bad connection; anything the
+        // server itself answered (a missing or closed account) still shows.
+        const keepSaved = fromSaved && isConnectionFailure(e);
+        if (!alreadyLoaded && !keepSaved) {
           profileRef.current = null;
           setProfile(null);
         }
-        setProfileError(errorText(e));
+        if (!keepSaved) setProfileError(errorText(e));
       }
       if (throwOnError) throw e;
     } finally {
@@ -442,6 +489,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (leavingUser) await clearOnboardingDrafts(leavingUser).catch(() => {});
       clearScreenCache();
       await forgetHomeFeed().catch(() => {});
+      await forgetSavedProfile();
       version.current.invalidate();
       sessionEpoch.current++;
       initialProfiles.current.clear();
@@ -470,7 +518,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDemoDetails({});
     setDemoRole(role);
     setDemo(true);
-    setDemoMode(true);
+    setDemoMode(true, role);
     setProfile(null);
     profileRef.current = null;
     setProfileError("");

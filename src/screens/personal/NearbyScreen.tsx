@@ -197,6 +197,8 @@ export function NearbyScreen() {
     }
   }, [ticketLat, ticketLng]);
   const request = useRef(0);
+  /** The distance each place and filter set last settled on. */
+  const settledKm = useRef(new Map<string, number>());
   const scroll = useRef<FlatList<NeedPost>>(null);
   const picked = useRef(false);
   const reduced = useReducedMotion();
@@ -427,7 +429,10 @@ export function NearbyScreen() {
           ]);
         // Usually the plans are within the chosen distance: fetch the side
         // rows at the same time instead of after.
-        const early = sideFor(base);
+        // Where this place and these filters ended up last time (a wider
+        // distance when nothing was near): fetch the side rows for that.
+        const predictedKm = settledKm.current.get(queryScope) ?? base;
+        const early = sideFor(predictedKm);
         // At most three round trips, instead of one per distance step.
         let settled = false;
         const searching = (
@@ -489,7 +494,8 @@ export function NearbyScreen() {
         setState("ready");
         // Side previews are independently bounded; they cannot hide a healthy plan feed.
         const [places, openings, soonest] =
-          selected === base ? await early : await sideFor(selected);
+          selected === predictedKm ? await early : await sideFor(selected);
+        settledKm.current.set(queryScope, selected);
         if (request.current !== ticket) return;
         const soon =
           soonest.status === "fulfilled" && soonest.value === null
@@ -761,7 +767,12 @@ export function NearbyScreen() {
         distanceOrigin={hintOrigin}
         onPress={() => navigation.navigate("PostDetails", { postId: post.id })}
       />
-      {adAfter(ads, "nearby", index) && <FeedAd unitId={ads.unitId} />}
+      {adAfter(
+        ads,
+        "nearby",
+        index,
+        cursor ? undefined : visiblePosts.length,
+      ) && <FeedAd unitId={ads.unitId} />}
     </EnterView>
   );
 
